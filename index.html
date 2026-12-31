@@ -1,0 +1,2904 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Drawboard 風格 PDF 批註器｜全能旗艦版 v4</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
+  <style>
+    :root {
+      --nav-h: 56px;
+      --bg-app: #0F172A;
+      --bg-panel: #1E293B;
+      --bg-stage: #334155;
+      --text-main: #F8FAFC;
+      --text-sub: #CBD5E1;
+      --accent: #2563EB;
+      --border: rgba(255,255,255,0.15);
+      --font-sans: "Microsoft JhengHei", "PingFang TC", "Noto Sans TC", system-ui, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: var(--bg-app); color: var(--text-main); font-family: var(--font-sans); overflow: hidden; }
+
+    /* Visually hidden file input (tablet-friendly) */
+    .sr-file { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; pointer-events: none; }
+
+    /* Top Bar */
+    .topbar {
+      position: fixed; top: 0; left: 0; right: 0; height: var(--nav-h);
+      background: rgba(15,23,42,0.96); backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 10px; gap: 6px; z-index: 120; overflow-x: auto;
+    }
+    .tb-group { display: flex; align-items: center; gap: 5px; flex-wrap: nowrap; flex-shrink: 0; }
+    .tb-btn {
+      height: 35px; padding: 0 10px; border-radius: 9px;
+      border: 1px solid var(--border); background: rgba(255,255,255,0.08);
+      color: var(--text-main); font-size: 13px; font-weight: 800;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 4px;
+      font-family: inherit; white-space: nowrap; transition: all 0.14s ease;
+    }
+    .tb-btn:hover:not(:disabled) { background: rgba(255,255,255,0.18); }
+    .tb-btn.primary { background: var(--accent); border-color: #60A5FA; }
+    .tb-btn.primary:hover:not(:disabled) { background: #1D4ED8; }
+    .tb-btn.active { background: #E11D48; border-color: #FDA4AF; }
+    .tb-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .page-badge {
+      padding: 4px 8px; border-radius: 8px; background: rgba(255,255,255,0.1);
+      font-size: 12.5px; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    .doc-name {
+      max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+      font-size: 12.5px; font-weight: 700; color: var(--text-sub);
+    }
+
+    /* Workspace Layout */
+    .workspace { position: fixed; top: var(--nav-h); left: 0; right: 0; bottom: 0; display: flex; }
+    .thumb-sidebar {
+      width: 188px; background: var(--bg-panel); border-right: 1px solid var(--border);
+      overflow-y: auto; padding: 10px; display: flex; flex-direction: column; gap: 9px;
+      transition: width 0.18s ease, padding 0.18s ease; flex-shrink: 0;
+    }
+    .thumb-sidebar.collapsed { width: 0; padding: 0; overflow: hidden; border-right: none; }
+    .thumb-item {
+      border: 2px solid transparent; border-radius: 9px; padding: 5px;
+      background: rgba(15,23,42,0.58); cursor: pointer; text-align: center;
+      transition: border-color 0.14s ease;
+    }
+    .thumb-item.active { border-color: #60A5FA; background: rgba(37,99,235,0.22); }
+    .thumb-item canvas { width: 100%; height: auto; display: block; border-radius: 4px; background: #fff; }
+    .thumb-foot {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-top: 5px; gap: 3px;
+    }
+    .thumb-label { font-size: 11px; font-weight: 800; color: var(--text-sub); }
+    .thumb-acts { display: flex; gap: 2px; }
+    .thumb-act {
+      width: 21px; height: 21px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.08); color: #F8FAFC; font-size: 11px; font-weight: 900;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center;
+    }
+    .thumb-act:hover { background: #2563EB; }
+    .thumb-act.del:hover { background: #E11D48; }
+
+    .stage-scroll {
+      flex: 1; overflow: auto; background: var(--bg-stage);
+      display: flex; justify-content: center; align-items: flex-start;
+      padding: 24px 86px 64px 86px; position: relative;
+    }
+    .stage-scroll.pan-mode { cursor: grab; user-select: none; }
+    .stage-scroll.pan-mode.panning { cursor: grabbing; }
+    .stage-scroll.pan-mode #inkCanvas { pointer-events: none !important; cursor: grab !important; }
+    .stage-scroll.pan-mode.panning #inkCanvas { cursor: grabbing !important; }
+
+    .empty-drop {
+      margin: auto; max-width: 540px; width: 100%;
+      background: rgba(15,23,42,0.75); border: 2px dashed rgba(147,197,253,0.55);
+      border-radius: 20px; padding: 40px 28px; text-align: center;
+      display: flex; flex-direction: column; gap: 14px; align-items: center;
+    }
+    .empty-drop.dragover { border-color: #FACC15; background: rgba(37,99,235,0.22); }
+    .empty-drop h2 { font-size: 23px; font-weight: 900; }
+    .empty-drop p { font-size: 14px; color: var(--text-sub); line-height: 1.65; }
+
+    .pdf-page-shell {
+      position: relative; background: #FFFFFF;
+      box-shadow: 0 18px 48px rgba(0,0,0,0.45);
+      border-radius: 4px; overflow: hidden; display: none;
+    }
+    .pdf-page-shell.ready { display: block; }
+    #pdfCanvas { display: block; }
+    #inkCanvas {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      z-index: 15; pointer-events: none; touch-action: none;
+    }
+    #inkCanvas.active { pointer-events: auto; cursor: crosshair; }
+    #inkCanvas.select-mode { cursor: default; }
+
+    /* PDF Text Layer (#11) */
+    .pdf-text-layer {
+      position: absolute; inset: 0; z-index: 12; overflow: hidden;
+      opacity: 0; pointer-events: none; line-height: 1; user-select: none; -webkit-user-select: none;
+    }
+    .pdf-text-layer span { position: absolute; white-space: pre; color: transparent; transform-origin: 0% 0%; cursor: text; }
+    body.text-markup-mode .pdf-text-layer { opacity: 1; pointer-events: auto; user-select: text; -webkit-user-select: text; z-index: 20; }
+    body.text-markup-mode .pdf-text-layer ::selection { background: rgba(250, 204, 21, 0.42); }
+    body.text-markup-mode #inkCanvas { pointer-events: none !important; }
+
+    .ink-text-editor {
+      position: absolute; z-index: 35; min-width: 120px; padding: 4px 8px;
+      border: 2px dashed #2563EB; border-radius: 6px;
+      background: rgba(255,255,255,0.96); font-family: var(--font-sans);
+      font-weight: 800; outline: none; box-shadow: 0 6px 18px rgba(0,0,0,0.25);
+    }
+
+    /* Selection Floating Action Bar (#4 & #5) */
+    .sel-bar {
+      position: absolute; z-index: 32; display: none; gap: 5px; align-items: center;
+      background: rgba(15,23,42,0.94); border: 1px solid rgba(255,255,255,0.24);
+      border-radius: 10px; padding: 4px 6px; box-shadow: 0 8px 22px rgba(0,0,0,0.42);
+    }
+    .sel-bar.open { display: flex; }
+    .sel-bar button {
+      height: 26px; padding: 0 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.1); color: #F8FAFC; font-size: 11.5px; font-weight: 800;
+      cursor: pointer; font-family: inherit; white-space: nowrap;
+    }
+    .sel-bar button:hover { background: #2563EB; }
+    .sel-bar button.danger:hover { background: #E11D48; }
+
+    /* Pinned Floating Screenshots (#5) - Above inkCanvas, pass-through while drawing */
+    .pinned-img {
+      position: fixed; z-index: 155;
+      background: rgba(15,23,42,0.9); border: 2px solid #FACC15; border-radius: 10px;
+      box-shadow: 0 12px 32px rgba(0,0,0,0.48); overflow: hidden;
+      display: flex; flex-direction: column; user-select: none;
+    }
+    body.is-drawing .pinned-img { pointer-events: none !important; opacity: 0.85; }
+    .pinned-head {
+      height: 28px; background: rgba(15,23,42,0.95); padding: 0 6px;
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+      cursor: grab; font-size: 11px; font-weight: 800; color: #FACC15;
+    }
+    .pinned-head:active { cursor: grabbing; }
+    .pinned-head-btns { display: flex; gap: 3px; align-items: center; }
+    .pinned-head button {
+      height: 20px; padding: 0 6px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.1); color: #fff; font-size: 10.5px; font-weight: 800;
+      cursor: pointer; font-family: inherit;
+    }
+    .pinned-head button:hover { background: #2563EB; }
+    .pinned-body { position: relative; flex: 1; background: rgba(255,255,255,0.04); overflow: hidden; }
+    .pinned-body img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
+    .pinned-resize {
+      position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; cursor: nwse-resize;
+      background: linear-gradient(135deg, transparent 50%, #FACC15 50%);
+    }
+
+    /* 4-Way Dockable Slim Toolbar + Dynamic Extendable Drawer (#2 & #3) */
+    .aux-toolbar {
+      position: fixed; z-index: 140;
+      background: rgba(15,23,42,0.92); backdrop-filter: blur(12px);
+      border: 1px solid var(--border); border-radius: 16px;
+      padding: 8px 7px; display: none; gap: 5px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.38);
+      max-height: calc(100vh - 80px); overflow-y: auto;
+    }
+    .aux-toolbar.open { display: flex; }
+    .aux-toolbar.dock-right { right: 12px; top: 50%; transform: translateY(-50%); flex-direction: column; align-items: center; }
+    .aux-toolbar.dock-left  { left: 12px;  top: 50%; transform: translateY(-50%); flex-direction: column; align-items: center; }
+    .aux-toolbar.dock-top   { top: calc(var(--nav-h) + 10px); left: 50%; transform: translateX(-50%); flex-direction: row; align-items: center; max-width: 94vw; overflow-x: auto; overflow-y: visible; }
+    .aux-toolbar.dock-bottom{ bottom: 14px; left: 50%; transform: translateX(-50%); flex-direction: row; align-items: center; max-width: 94vw; overflow-x: auto; overflow-y: visible; }
+
+    .aux-btn {
+      width: 76px; height: 31px; border-radius: 9px;
+      border: 1px solid transparent; background: rgba(255,255,255,0.09);
+      color: #fff; font-size: 11.8px; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+      font-family: inherit; white-space: nowrap; flex-shrink: 0;
+    }
+    .aux-toolbar.dock-top .aux-btn, .aux-toolbar.dock-bottom .aux-btn { width: auto; padding: 0 10px; }
+    .aux-btn:hover { background: rgba(255,255,255,0.2); }
+    .aux-btn.active { background: #2563EB; border-color: #93C5FD; }
+    .aux-sep { width: 100%; height: 1px; background: rgba(255,255,255,0.18); margin: 1px 0; }
+    .aux-toolbar.dock-top .aux-sep, .aux-toolbar.dock-bottom .aux-sep { width: 1px; height: 22px; margin: 0 2px; }
+
+    .ext-toggle { background: rgba(37,99,235,0.26) !important; border-color: rgba(147,197,253,0.45) !important; }
+    .ext-drawer { display: none; gap: 4px; padding-top: 4px; border-top: 1px dashed rgba(255,255,255,0.24); width: 76px; }
+    .ext-drawer.open { display: grid; grid-template-columns: repeat(2, 36px); }
+    .aux-toolbar.dock-top .ext-drawer.open, .aux-toolbar.dock-bottom .ext-drawer.open {
+      display: flex; flex-direction: row; width: auto; padding-top: 0; padding-left: 6px;
+      border-top: none; border-left: 1px dashed rgba(255,255,255,0.24);
+    }
+    .mini-slot {
+      position: relative; width: 36px; height: 35px; border-radius: 9px;
+      border: 1.5px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.08); flex-shrink: 0;
+    }
+    .mini-slot.active { background: rgba(37,99,235,0.9); border-color: #93C5FD; }
+    .mini-slot.pop-open { border-color: #FACC15; box-shadow: 0 0 0 2px rgba(250,204,21,0.35); }
+    .mini-slot.drag-over { border-color: #34D399; transform: scale(1.06); }
+    .mini-main {
+      width: 100%; height: 100%; border: none; background: transparent; color: #fff;
+      font-size: 14px; font-weight: 900; cursor: pointer; display: flex; align-items: center; justify-content: center;
+      padding-bottom: 4px; border-radius: 8px; font-family: inherit;
+    }
+    .mini-slot.no-bar .mini-main { padding-bottom: 0; }
+    .mini-num {
+      position: absolute; left: 2px; top: 2px; font-size: 8px; font-weight: 900;
+      background: rgba(15,23,42,0.72); padding: 1px 3px; border-radius: 4px; pointer-events: none;
+    }
+    .mini-bar {
+      position: absolute; left: 4px; right: 12px; bottom: 4px; height: 0;
+      border-top: 2.5px solid #E11D48; border-radius: 2px; pointer-events: none;
+    }
+    .mini-caret {
+      position: absolute; right: 0; bottom: 0; width: 13px; height: 13px; border: none;
+      border-radius: 5px 0 7px 0; background: rgba(15,23,42,0.65); color: #F8FAFC;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; padding: 0;
+    }
+    .mini-caret:hover, .mini-slot.pop-open .mini-caret { background: #FACC15; color: #0F172A; }
+    .mini-caret svg { width: 7.5px; height: 7.5px; }
+    .aux-toolbar.dock-right .mini-caret svg { transform: rotate(90deg); }
+    .aux-toolbar.dock-left  .mini-caret svg { transform: rotate(-90deg); }
+    .aux-toolbar.dock-bottom .mini-caret svg{ transform: rotate(180deg); }
+    .mini-add-btn {
+      width: 36px; height: 35px; border-radius: 9px; border: 1.5px dashed rgba(147,197,253,0.6);
+      background: rgba(37,99,235,0.18); color: #93C5FD; font-size: 16px; font-weight: 900;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+    .mini-add-btn:hover { background: #2563EB; color: #fff; }
+
+    /* Fixed Popover */
+    .slot-popover {
+      position: fixed; z-index: 220; width: 242px; max-width: calc(100vw - 16px);
+      background: rgba(15,23,42,0.97); backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.22); border-radius: 14px;
+      box-shadow: 0 16px 40px rgba(0,0,0,0.52); padding: 11px 12px;
+      display: none; flex-direction: column; gap: 8px;
+    }
+    .slot-popover.open { display: flex; }
+    .sp-head { display: flex; justify-content: space-between; align-items: center; font-size: 13px; font-weight: 900; padding-bottom: 5px; border-bottom: 1px solid rgba(255,255,255,0.14); }
+    .sp-preview { height: 34px; border-radius: 8px; background: #F8FAFC; display: flex; align-items: center; justify-content: center; padding: 0 8px; }
+    .sp-colors { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+    .sp-swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.45); cursor: pointer; }
+    .sp-swatch.active { border-color: #fff; box-shadow: 0 0 0 2px #38BDF8; transform: scale(1.12); }
+    .sp-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+    .sp-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+    .sp-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+    .sp-grid.cols-5 { grid-template-columns: repeat(5, 1fr); }
+    .sp-opt {
+      height: 28px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.07); color: #F8FAFC; font-size: 11.2px; font-weight: 800;
+      cursor: pointer; font-family: inherit;
+    }
+    .sp-opt.active { background: #2563EB; border-color: #93C5FD; }
+    .sp-opt:disabled { opacity: 0.35; cursor: not-allowed; }
+    .sp-danger { height: 30px; border-radius: 8px; border: 1px solid #FB7185; background: rgba(225,29,72,0.25); color: #FECDD3; font-weight: 900; font-size: 11.8px; cursor: pointer; font-family: inherit; }
+
+    /* Dual-Ring Draggable Radial Menu */
+    .radial-wrap {
+      position: fixed; left: 206px; bottom: 24px; width: 48px; height: 48px;
+      z-index: 165; display: none; user-select: none; touch-action: none;
+    }
+    .radial-wrap.visible { display: block; }
+    .radial-hub {
+      position: relative; width: 48px; height: 48px; border-radius: 50%;
+      background: rgba(15,23,42,0.92); backdrop-filter: blur(12px);
+      border: 3px solid #E11D48; color: #fff; font-size: 16px; font-weight: 900;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      cursor: grab; z-index: 10; box-shadow: 0 10px 26px rgba(0,0,0,0.42);
+    }
+    .radial-hub .hub-sub { font-size: 9px; margin-top: 1px; }
+    .radial-wheel {
+      position: absolute; left: 50%; top: 50%; width: 310px; height: 310px;
+      transform: translate(-50%,-50%) scale(0.18); opacity: 0; pointer-events: none;
+      transition: transform 0.18s cubic-bezier(0.22,1,0.36,1), opacity 0.15s ease;
+      filter: drop-shadow(0 14px 32px rgba(0,0,0,0.45));
+    }
+    .radial-wrap.expanded .radial-wheel { transform: translate(-50%,-50%) scale(1); opacity: 1; pointer-events: auto; }
+    .radial-sector { cursor: pointer; }
+    .radial-sector:hover { filter: brightness(1.22); }
+    .radial-label { pointer-events: none; fill: #F8FAFC; font-weight: 800; text-anchor: middle; dominant-baseline: central; }
+
+    /* Save / Insert Dropdowns */
+    .pop-wrap { position: relative; }
+    .drop-menu {
+      position: fixed; top: calc(var(--nav-h) + 6px); right: 12px; width: 268px;
+      background: #0F172A; border: 1px solid var(--border); border-radius: 13px;
+      padding: 10px; display: none; flex-direction: column; gap: 7px;
+      box-shadow: 0 14px 34px rgba(0,0,0,0.52); z-index: 235;
+    }
+    .drop-menu.open { display: flex; }
+    .save-note { font-size: 11.5px; color: #94A3B8; padding: 3px 4px; line-height: 1.45; }
+    .ins-row { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12.5px; font-weight: 800; color: #CBD5E1; }
+    .ins-inp {
+      width: 62px; height: 28px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.22);
+      background: rgba(255,255,255,0.08); color: #fff; text-align: center; font-weight: 800; font-family: inherit;
+    }
+    .ins-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+
+    /* 🕹️ 4-Way Pan D-Pad (#9) */
+    .dpad-wrap {
+      position: fixed; right: 102px; bottom: 20px; z-index: 162;
+      background: rgba(15,23,42,0.88); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.2); border-radius: 14px;
+      padding: 6px; display: none; grid-template-columns: repeat(3, 30px); gap: 3px;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.42); user-select: none; touch-action: none;
+    }
+    .dpad-wrap.open { display: grid; }
+    .dpad-btn {
+      width: 30px; height: 30px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.1); color: #F8FAFC; font-size: 13px; font-weight: 900;
+      cursor: pointer; display: flex; align-items: center; justify-content: center;
+    }
+    .dpad-btn:hover, .dpad-btn:active { background: #2563EB; }
+    .dpad-center { background: rgba(255,255,255,0.04); font-size: 11px; color: #94A3B8; }
+
+    /* 📝 Floating Scratchpad Whiteboard (#6) */
+    .wb-panel {
+      position: fixed; top: calc(var(--nav-h) + 24px); left: 220px;
+      width: 480px; height: 340px; min-width: 280px; min-height: 220px;
+      background: #0F172A; border: 1.5px solid rgba(147,197,253,0.45);
+      border-radius: 14px; box-shadow: 0 20px 50px rgba(0,0,0,0.55);
+      z-index: 205; display: none; flex-direction: column; overflow: hidden; user-select: none;
+    }
+    .wb-panel.open { display: flex; }
+    .wb-head {
+      height: 36px; background: #1E293B; padding: 0 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      cursor: grab; font-size: 12.5px; font-weight: 900; color: #E2E8F0;
+      border-bottom: 1px solid rgba(255,255,255,0.14);
+    }
+    .wb-head:active { cursor: grabbing; }
+    .wb-tools {
+      display: flex; align-items: center; gap: 4px; padding: 5px 8px;
+      background: #0F172A; border-bottom: 1px solid rgba(255,255,255,0.12); flex-wrap: wrap;
+    }
+    .wb-tbtn {
+      height: 26px; padding: 0 7px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.08); color: #fff; font-size: 11.5px; font-weight: 800;
+      cursor: pointer; font-family: inherit;
+    }
+    .wb-tbtn.active { background: #2563EB; border-color: #93C5FD; }
+    .wb-dot { width: 18px; height: 18px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.5); cursor: pointer; }
+    .wb-dot.active { border-color: #fff; box-shadow: 0 0 0 2px #38BDF8; }
+    .wb-body { position: relative; flex: 1; background: #FFFFFF; overflow: hidden; }
+    .wb-body.grid {
+      background-color: #FFFFFF;
+      background-image: linear-gradient(rgba(148,163,184,0.28) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(148,163,184,0.28) 1px, transparent 1px);
+      background-size: 24px 24px;
+    }
+    #wbCanvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+    .wb-resize {
+      position: absolute; right: 0; bottom: 0; width: 18px; height: 18px; cursor: nwse-resize;
+      background: linear-gradient(135deg, transparent 50%, #60A5FA 50%);
+    }
+
+    /* 🧮 Floating Scientific Calculator */
+    .calc-panel {
+      position: fixed; top: calc(var(--nav-h) + 14px); right: 102px; width: 286px;
+      background: rgba(15,23,42,0.96); backdrop-filter: blur(14px);
+      border: 1px solid rgba(255,255,255,0.22); border-radius: 16px;
+      box-shadow: 0 18px 44px rgba(0,0,0,0.52); padding: 12px; z-index: 210;
+      display: none; flex-direction: column; gap: 9px; user-select: none;
+    }
+    .calc-panel.open { display: flex; }
+    .calc-head {
+      display: flex; align-items: center; justify-content: space-between; cursor: grab;
+      padding-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,0.14);
+      font-size: 13px; font-weight: 900; color: #CBD5E1;
+    }
+    .calc-head:active { cursor: grabbing; }
+    .calc-head-btns { display: flex; gap: 4px; }
+    .calc-mini-btn {
+      height: 24px; padding: 0 8px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.08); color: #F8FAFC; font-size: 11.5px; font-weight: 800; cursor: pointer; font-family: inherit;
+    }
+    .calc-screen {
+      background: #0B1120; border: 1px solid rgba(255,255,255,0.14); border-radius: 10px;
+      padding: 8px 10px; text-align: right; min-height: 60px; display: flex; flex-direction: column; justify-content: space-between;
+    }
+    .calc-expr { font-size: 12px; color: #94A3B8; min-height: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .calc-val { font-size: 24px; font-weight: 900; color: #FACC15; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .calc-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .calc-key {
+      height: 35px; border-radius: 9px; border: 1px solid rgba(255,255,255,0.14);
+      background: rgba(255,255,255,0.09); color: #F8FAFC; font-size: 14px; font-weight: 800; cursor: pointer; font-family: inherit;
+    }
+    .calc-key:hover { background: rgba(255,255,255,0.2); }
+    .calc-key.fn { background: rgba(56,189,248,0.14); color: #BAE6FD; font-size: 12.5px; }
+    .calc-key.op { background: rgba(37,99,235,0.34); color: #DBEAFE; }
+    .calc-key.eq { background: #2563EB; color: #fff; }
+    .calc-key.ac { background: rgba(225,29,72,0.28); color: #FECDD3; }
+    .calc-hint { font-size: 10.5px; color: #94A3B8; text-align: center; }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+      background: rgba(15,23,42,0.96); color: #fff; border: 1px solid var(--border);
+      padding: 9px 18px; border-radius: 999px; font-size: 13.5px; font-weight: 800;
+      opacity: 0; pointer-events: none; z-index: 300; transition: opacity 0.18s ease;
+      display: inline-flex; align-items: center; gap: 10px;
+    }
+    .toast.has-action { pointer-events: auto; }
+    .toast-undo {
+      padding: 3px 10px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.45);
+      background: rgba(255,255,255,0.16); color: #fff; font-size: 12px; font-weight: 800; cursor: pointer; font-family: inherit;
+    }
+    .toast.show { opacity: 1; }
+
+    /* Floating Bottom-Left Undo/Redo (#6) & Bottom-Right Page/Zoom (#5) */
+    .float-pill {
+      position: fixed; bottom: 18px; z-index: 158;
+      background: rgba(15,23,42,0.78); backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.2); border-radius: 999px;
+      padding: 5px 8px; display: none; align-items: center; gap: 5px;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.38);
+      opacity: 0.76; transition: opacity 0.15s ease, left 0.18s ease;
+    }
+    .float-pill.visible { display: inline-flex; }
+    .float-pill:hover { opacity: 1; }
+    body.is-drawing .float-pill { pointer-events: none !important; opacity: 0.45; }
+    .float-pill-left { left: 204px; }
+    body.thumbs-collapsed .float-pill-left { left: 18px; }
+    .float-pill-right { right: 18px; }
+    .fp-btn {
+      height: 30px; min-width: 30px; padding: 0 9px; border-radius: 999px;
+      border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.1);
+      color: #F8FAFC; font-size: 13px; font-weight: 800; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+      font-family: inherit;
+    }
+    .fp-btn:hover:not(:disabled) { background: #2563EB; border-color: #93C5FD; }
+    .fp-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .fp-sep { width: 1px; height: 18px; background: rgba(255,255,255,0.2); margin: 0 2px; }
+    .fp-badge { font-size: 12.5px; font-weight: 900; color: #F8FAFC; padding: 0 5px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+    /* Adjust radial-wrap & dpad-wrap so they don't collide with bottom pills */
+    .radial-wrap { bottom: 72px; left: 204px; transition: left 0.18s ease; }
+    body.thumbs-collapsed .radial-wrap { left: 20px; }
+    .dpad-wrap { right: 18px; bottom: 70px; }
+
+    /* Toolbar Drag Handle & 4-Way Dock Picker (#4) */
+    .aux-drag-handle {
+      width: 100%; height: 18px; border-radius: 6px;
+      background: rgba(255,255,255,0.08); color: #94A3B8;
+      font-size: 12px; font-weight: 900; letter-spacing: 2px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: grab; user-select: none; flex-shrink: 0;
+    }
+    .aux-drag-handle:active { cursor: grabbing; background: rgba(37,99,235,0.4); color: #fff; }
+    .aux-toolbar.dock-top .aux-drag-handle, .aux-toolbar.dock-bottom .aux-drag-handle { width: 22px; height: 31px; letter-spacing: 0; }
+    .dock-picker {
+      position: fixed; z-index: 230;
+      background: rgba(15,23,42,0.97); border: 1px solid rgba(255,255,255,0.24);
+      border-radius: 12px; padding: 8px; display: none;
+      grid-template-columns: repeat(3, 34px); gap: 4px;
+      box-shadow: 0 14px 34px rgba(0,0,0,0.52);
+    }
+    .dock-picker.open { display: grid; }
+    .dock-pick-btn {
+      width: 34px; height: 34px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.09); color: #fff; font-size: 15px; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .dock-pick-btn:hover, .dock-pick-btn.active { background: #2563EB; border-color: #93C5FD; }
+
+    /* Insert Menu: Visual Table Grid & Coordinate Steppers (#2) */
+    .tbl-grid-picker {
+      display: grid; grid-template-columns: repeat(8, 1fr); gap: 3px;
+      padding: 6px; background: rgba(255,255,255,0.05); border-radius: 8px;
+    }
+    .tbl-cell {
+      aspect-ratio: 1; border-radius: 3px; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.08); cursor: pointer;
+    }
+    .tbl-cell.hi { background: #3B82F6; border-color: #93C5FD; }
+    .step-row { display: flex; align-items: center; justify-content: space-between; gap: 4px; font-size: 12px; font-weight: 800; color: #CBD5E1; }
+    .step-grp { display: inline-flex; align-items: center; gap: 3px; }
+    .step-btn {
+      height: 25px; min-width: 26px; padding: 0 5px; border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.09);
+      color: #F8FAFC; font-size: 11px; font-weight: 800; cursor: pointer; font-family: inherit;
+    }
+    .step-btn:hover { background: #2563EB; }
+    .step-val {
+      width: 38px; height: 25px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.22);
+      background: #0B1120; color: #FACC15; text-align: center; font-size: 12px; font-weight: 900; font-family: inherit;
+    }
+    .preset-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+
+    /* Pin button active state on Calc & WB (#3) */
+    .pin-btn.pinned { background: #F59E0B !important; color: #0F172A !important; border-color: #FDE047 !important; }
+
+    /* Help Modal (#7) */
+    .help-modal {
+      position: fixed; inset: 0; z-index: 260; background: rgba(15,23,42,0.75);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .help-modal.open { display: flex; }
+    .help-card {
+      width: min(760px, 95vw); max-height: 86vh; overflow-y: auto;
+      background: #0F172A; border: 1px solid rgba(255,255,255,0.22);
+      border-radius: 16px; box-shadow: 0 20px 50px rgba(0,0,0,0.6);
+    }
+    .help-head {
+      position: sticky; top: 0; background: #1E293B; padding: 13px 18px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid rgba(255,255,255,0.14); font-size: 16px; font-weight: 900;
+    }
+    .help-body { padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; }
+    .help-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    @media (max-width: 640px) { .help-grid { grid-template-columns: 1fr; } }
+    .help-box {
+      background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 11px; padding: 10px 12px; font-size: 12.5px; line-height: 1.55; color: #CBD5E1;
+    }
+    .help-box strong { display: block; color: #F8FAFC; font-size: 13.5px; margin-bottom: 3px; }
+    .help-box kbd {
+      background: #334155; color: #FACC15; padding: 1px 5px; border-radius: 4px; font-size: 11.5px; font-weight: 800;
+    }
+
+    /* v4 UI/UX Upgrades */
+    .radial-wheel { width: 344px; height: 344px; }
+    .mini-caret::before { content: ""; position: absolute; inset: -6px -3px -3px -6px; }
+    .aux-btn:disabled { opacity: 0.38; cursor: not-allowed; }
+    .dpad-title {
+      grid-column: span 3; text-align: center; font-size: 10.5px; font-weight: 900;
+      color: #FACC15; padding-bottom: 3px; border-bottom: 1px solid rgba(255,255,255,0.14);
+      margin-bottom: 2px;
+    }
+    .copyright-pill {
+      margin-top: 6px; padding: 5px 14px; border-radius: 999px;
+      background: rgba(250,204,21,0.14); border: 1px solid rgba(250,204,21,0.45);
+      color: #FDE047; font-size: 12px; font-weight: 800; letter-spacing: 0.5px;
+    }
+    .help-copyright {
+      margin-top: 4px; padding: 10px 14px; border-radius: 10px;
+      background: rgba(37,99,235,0.14); border: 1px solid rgba(147,197,253,0.35);
+      color: #E2E8F0; font-size: 12.5px; font-weight: 800; text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="tb-group">
+      <button class="tb-btn" id="btnThumbs" title="開關縮圖列">📑 縮圖</button>
+      <label class="tb-btn primary" title="載入本機 PDF 檔">📂 開啟 PDF <input type="file" id="pdfInput" class="sr-file" accept=".pdf,application/pdf" /></label>
+      <span class="doc-name" id="docName">尚未載入 PDF</span>
+    </div>
+    <div class="tb-group">
+      <button class="tb-btn active" id="btnAnnotToggle" disabled>✏️ 批註</button>
+      <button class="tb-btn" id="btnPanToggle" disabled title="移動模式：拖曳 PDF 並開啟四向移動盤（也可按住 Space 或中鍵拖曳）">👆 移動</button>
+      <button class="tb-btn" id="btnInsertMenu" disabled title="插入空白表格、十字坐標軸或圖片">➕ 插入 ▾</button>
+      <button class="tb-btn" id="btnWbToggle" title="開啟／關閉浮動草稿白板">📝 白板</button>
+      <button class="tb-btn" id="btnCalcToggle" title="開啟／關閉科學計算機">🧮 計算機</button>
+      <button class="tb-btn" id="btnHelp" title="查看操作說明與快捷鍵 (?)">❓ 說明</button>
+      <button class="tb-btn primary" id="btnSaveMenu" disabled>💾 儲存 ▾</button>
+    </div>
+  </header>
+
+  <!-- Insert Dropdown (#2 & #10) -->
+  <div class="drop-menu" id="insertMenu" style="right:175px;width:292px;">
+    <div class="ins-tabs">
+      <button class="sp-opt active" id="tabInsTable">📊 空白表格</button>
+      <button class="sp-opt" id="tabInsCoord">╋ 十字坐標</button>
+    </div>
+    <div id="insTablePane" style="display:flex;flex-direction:column;gap:7px;">
+      <div style="font-size:11.5px;color:#94A3B8;display:flex;justify-content:space-between;">
+        <span>點選格網快速插入</span><span id="tblGridHint" style="color:#FACC15;font-weight:900">3 × 4</span>
+      </div>
+      <div class="tbl-grid-picker" id="tblGridPicker"></div>
+      <div class="step-row">
+        <span>列數 (n)</span>
+        <div class="step-grp">
+          <button type="button" class="step-btn" data-step="insRows:-1">−1</button>
+          <input type="number" id="insRows" class="step-val" min="1" max="15" value="3" />
+          <button type="button" class="step-btn" data-step="insRows:1">+1</button>
+          <button type="button" class="step-btn" data-step="insRows:5">+5</button>
+        </div>
+      </div>
+      <div class="step-row">
+        <span>欄數 (m)</span>
+        <div class="step-grp">
+          <button type="button" class="step-btn" data-step="insCols:-1">−1</button>
+          <input type="number" id="insCols" class="step-val" min="1" max="15" value="4" />
+          <button type="button" class="step-btn" data-step="insCols:1">+1</button>
+          <button type="button" class="step-btn" data-step="insCols:5">+5</button>
+        </div>
+      </div>
+      <button class="tb-btn primary" id="btnDoInsertTable" style="justify-content:center">插入 n × m 空白表格</button>
+    </div>
+    <div id="insCoordPane" style="display:none;flex-direction:column;gap:7px;">
+      <div class="preset-row">
+        <button type="button" class="sp-opt" data-cpreset="-5,5,-5,5">-5 ~ 5</button>
+        <button type="button" class="sp-opt" data-cpreset="-10,10,-10,10">-10 ~ 10</button>
+        <button type="button" class="sp-opt" data-cpreset="0,10,0,10">第一象限</button>
+      </div>
+      <div class="step-row"><span>X 最小</span><div class="step-grp"><button type="button" class="step-btn" data-step="insXMin:-5">-5</button><button type="button" class="step-btn" data-step="insXMin:-1">-1</button><input type="number" id="insXMin" class="step-val" value="-5"/><button type="button" class="step-btn" data-step="insXMin:1">+1</button><button type="button" class="step-btn" data-step="insXMin:5">+5</button></div></div>
+      <div class="step-row"><span>X 最大</span><div class="step-grp"><button type="button" class="step-btn" data-step="insXMax:-5">-5</button><button type="button" class="step-btn" data-step="insXMax:-1">-1</button><input type="number" id="insXMax" class="step-val" value="5"/><button type="button" class="step-btn" data-step="insXMax:1">+1</button><button type="button" class="step-btn" data-step="insXMax:5">+5</button></div></div>
+      <div class="step-row"><span>Y 最小</span><div class="step-grp"><button type="button" class="step-btn" data-step="insYMin:-5">-5</button><button type="button" class="step-btn" data-step="insYMin:-1">-1</button><input type="number" id="insYMin" class="step-val" value="-5"/><button type="button" class="step-btn" data-step="insYMin:1">+1</button><button type="button" class="step-btn" data-step="insYMin:5">+5</button></div></div>
+      <div class="step-row"><span>Y 最大</span><div class="step-grp"><button type="button" class="step-btn" data-step="insYMax:-5">-5</button><button type="button" class="step-btn" data-step="insYMax:-1">-1</button><input type="number" id="insYMax" class="step-val" value="5"/><button type="button" class="step-btn" data-step="insYMax:1">+1</button><button type="button" class="step-btn" data-step="insYMax:5">+5</button></div></div>
+      <label class="ins-row" style="cursor:pointer"><span>顯示格線</span><input type="checkbox" id="insGrid" checked /></label>
+      <button class="tb-btn primary" id="btnDoInsertCoord" style="justify-content:center">插入十字坐標軸</button>
+    </div>
+    <div style="border-top:1px solid rgba(255,255,255,0.14);padding-top:6px;display:flex;flex-direction:column;gap:5px;">
+      <label class="tb-btn" style="justify-content:center">🖼️ 插入圖片／截圖檔 <input type="file" id="imgInput" class="sr-file" accept="image/*" /></label>
+      <div class="save-note">💡 也可直接按 <code>Ctrl+V</code> 貼上截圖；貼上後點選圖片再按 📌 即可釘選浮動。</div>
+    </div>
+  </div>
+
+  <!-- Save Dropdown -->
+  <div class="drop-menu" id="saveMenu">
+    <button class="tb-btn primary" id="btnExportPdf">📄 匯出含批註 PDF（含頁序／複製頁）</button>
+    <button class="tb-btn" id="btnDupCleanPage">📑 複製目前頁（乾淨無批註）</button>
+    <button class="tb-btn" id="btnExportJson">📦 匯出可續編專案檔 (.json)</button>
+    <label class="tb-btn" style="justify-content:center">📥 匯入專案檔 (.json) <input type="file" id="jsonInput" class="sr-file" accept=".json,application/json" /></label>
+    <button class="tb-btn" id="btnClearPage">🗑️ 清除本頁批註</button>
+    <div class="save-note">🟢 本機自動記憶已啟用（含自訂快捷與頁序）</div>
+  </div>
+
+  <div class="workspace">
+    <aside class="thumb-sidebar" id="thumbSidebar"></aside>
+    <main class="stage-scroll" id="stageScroll">
+      <div class="empty-drop" id="emptyDrop">
+        <h2>📄 拖曳或選擇 PDF 開始批註</h2>
+        <p>全能旗艦版 v4：支援波浪底線、可新增／調序快捷列、圈選縮放與複製貼上、<code>Ctrl+V</code> 截圖釘選浮動、浮動草稿白板、複製乾淨頁與頁面調序、四向畫面移動盤、插入空白表格與十字坐標軸。</p>
+        <label class="tb-btn primary" style="height:42px;padding:0 20px;font-size:15px">📂 選擇 PDF 檔案 <input type="file" id="pdfInputEmpty" class="sr-file" accept=".pdf,application/pdf" /></label>
+        <div class="copyright-pill">投商曲豆丘山修訂｜教學專用</div>
+      </div>
+      <div class="pdf-page-shell" id="pageShell">
+        <canvas id="pdfCanvas"></canvas>
+        <div class="pdf-text-layer" id="textLayer"></div>
+        <canvas id="inkCanvas" class="active"></canvas>
+        <div class="sel-bar" id="selBar">
+          <button type="button" id="selCopyBtn" title="複製 (Ctrl+C)">📋 複製</button>
+          <button type="button" id="selPinBtn" style="display:none" title="釘選浮動於最上層（批註畫在下方）">📌 釘選</button>
+          <button type="button" id="selDelBtn" class="danger" title="刪除 (Delete)">🗑️ 刪除</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- Dual-Ring Draggable Radial Menu -->
+  <div class="radial-wrap" id="radialWrap">
+    <svg class="radial-wheel" id="radialWheel" viewBox="-172 -172 344 344"></svg>
+    <button type="button" class="radial-hub" id="radialHub" title="點擊展開輪盤；拖曳移動位置">
+      <span id="hubIcon">✏️</span><span class="hub-sub" id="hubSub">筆1</span>
+    </button>
+  </div>
+
+  <!-- 4-Way Dockable Slim Toolbar + Dynamic Extendable Drawer -->
+  <aside class="aux-toolbar dock-right" id="auxToolbar">
+    <div class="aux-drag-handle" id="auxDragHandle" title="按住拖曳至螢幕上下左右邊緣自動停靠">⋮⋮</div>
+    <button class="aux-btn" id="btnDock" title="選擇停靠方向（上／下／左／右）">⇄ 停靠</button>
+    <button class="aux-btn" id="btnPasteObj" disabled title="貼上已複製的批註 (Ctrl+V)">📋 貼上</button>
+    <button class="aux-btn ext-toggle" id="btnExt" title="展開／收合自訂快捷區">➖ 收合</button>
+    <div class="ext-drawer open" id="extDrawer"></div>
+  </aside>
+
+  <!-- 4-Way Dock Picker (#4) -->
+  <div class="dock-picker" id="dockPicker">
+    <div></div><button type="button" class="dock-pick-btn" data-dock="dock-top" title="停靠上方">⬆️</button><div></div>
+    <button type="button" class="dock-pick-btn" data-dock="dock-left" title="停靠左側">⬅️</button>
+    <button type="button" class="dock-pick-btn" id="dockPickerClose" title="關閉" style="font-size:12px">✕</button>
+    <button type="button" class="dock-pick-btn active" data-dock="dock-right" title="停靠右側">➡️</button>
+    <div></div><button type="button" class="dock-pick-btn" data-dock="dock-bottom" title="停靠下方">⬇️</button><div></div>
+  </div>
+
+  <!-- Bottom-Left Floating Undo/Redo (#6) -->
+  <div class="float-pill float-pill-left" id="floatUndoRedo">
+    <button type="button" class="fp-btn" id="btnUndo" title="復原 (Ctrl+Z)">↩️ 復原</button>
+    <button type="button" class="fp-btn" id="btnRedo" title="重做 (Ctrl+Y / Ctrl+Shift+Z)">↪️ 重做</button>
+  </div>
+
+  <!-- Bottom-Right Floating Page & Zoom (#5) -->
+  <div class="float-pill float-pill-right" id="floatPageZoom">
+    <button type="button" class="fp-btn" id="btnPrev" disabled title="上一頁">←</button>
+    <span class="fp-badge" id="pageBadge">0 / 0</span>
+    <button type="button" class="fp-btn" id="btnNext" disabled title="下一頁">→</button>
+    <span class="fp-sep"></span>
+    <button type="button" class="fp-btn" id="btnZoomOut" disabled title="縮小">−</button>
+    <span class="fp-badge" id="zoomBadge">100%</span>
+    <button type="button" class="fp-btn" id="btnZoomIn" disabled title="放大">+</button>
+  </div>
+
+  <!-- 🕹️ 4-Way Pan D-Pad (#9) -->
+  <div class="dpad-wrap" id="dpadWrap" aria-label="四向畫面移動">
+    <div class="dpad-title">👆 移動模式</div>
+    <div></div><button class="dpad-btn" data-dir="up" title="畫面向上移">▲</button><div></div>
+    <button class="dpad-btn" data-dir="left" title="畫面向左移">◀</button>
+    <button class="dpad-btn dpad-center" id="dpadClose" title="關閉方向盤">✕</button>
+    <button class="dpad-btn" data-dir="right" title="畫面向右移">▶</button>
+    <div></div><button class="dpad-btn" data-dir="down" title="畫面向下移">▼</button><div></div>
+  </div>
+
+  <!-- 📝 Floating Scratchpad Whiteboard (#6) -->
+  <div class="wb-panel" id="wbPanel" aria-label="浮動草稿白板">
+    <div class="wb-head" id="wbHead">
+      <span>📝 浮動計算／證明白板</span>
+      <div class="calc-head-btns"><button type="button" class="calc-mini-btn pin-btn" id="btnWbPin" title="釘選白板（未釘選時點外面自動關閉）">📌</button><button type="button" class="calc-mini-btn" id="btnWbClose">✕</button></div>
+    </div>
+    <div class="wb-tools">
+      <button type="button" class="wb-dot active" data-wbc="#0F172A" style="background:#0F172A" title="黑"></button>
+      <button type="button" class="wb-dot" data-wbc="#E11D48" style="background:#E11D48" title="紅"></button>
+      <button type="button" class="wb-dot" data-wbc="#1D4ED8" style="background:#1D4ED8" title="藍"></button>
+      <button type="button" class="wb-dot" data-wbc="#0F766E" style="background:#0F766E" title="綠"></button>
+      <button type="button" class="wb-tbtn active" id="wbPenBtn">✏️ 筆</button>
+      <button type="button" class="wb-tbtn" id="wbEraserBtn">🧹 擦</button>
+      <button type="button" class="wb-tbtn active" id="wbGridBtn">▦ 格線</button>
+      <button type="button" class="wb-tbtn" id="wbUndoBtn">↩️</button>
+      <button type="button" class="wb-tbtn" id="wbClearBtn">🗑️</button>
+    </div>
+    <div class="wb-body grid" id="wbBody">
+      <canvas id="wbCanvas"></canvas>
+      <div class="wb-resize" id="wbResize" title="拖曳調整白板大小"></div>
+    </div>
+  </div>
+
+  <!-- 🧮 Floating Scientific Calculator -->
+  <div class="calc-panel" id="calcPanel" aria-label="科學計算機">
+    <div class="calc-head" id="calcHead">
+      <span>🧮 科學計算機</span>
+      <div class="calc-head-btns">
+        <button type="button" class="calc-mini-btn pin-btn" id="btnCalcPin" title="釘選計算機（未釘選時點外面自動關閉）">📌</button>
+        <button type="button" class="calc-mini-btn" id="btnCalcCopy">📋 複製</button>
+        <button type="button" class="calc-mini-btn" id="btnCalcClose">✕</button>
+      </div>
+    </div>
+    <div class="calc-screen">
+      <div class="calc-expr" id="calcExpr"></div>
+      <div class="calc-val" id="calcVal">0</div>
+    </div>
+    <div class="calc-grid" id="calcGrid">
+      <button type="button" class="calc-key fn" data-k="log(">log</button>
+      <button type="button" class="calc-key fn" data-k="ln(">ln</button>
+      <button type="button" class="calc-key fn" data-k="sqrt(">√</button>
+      <button type="button" class="calc-key fn" data-k="^2">x²</button>
+      <button type="button" class="calc-key fn" data-k="^">xʸ</button>
+      <button type="button" class="calc-key fn" data-k="(">(</button>
+      <button type="button" class="calc-key fn" data-k=")">)</button>
+      <button type="button" class="calc-key fn" data-k="pi">π</button>
+      <button type="button" class="calc-key ac" data-act="ac">AC</button>
+      <button type="button" class="calc-key fn" data-act="back">⌫</button>
+      <button type="button" class="calc-key fn" data-act="ans">Ans</button>
+      <button type="button" class="calc-key op" data-k="/">÷</button>
+      <button type="button" class="calc-key" data-k="7">7</button>
+      <button type="button" class="calc-key" data-k="8">8</button>
+      <button type="button" class="calc-key" data-k="9">9</button>
+      <button type="button" class="calc-key op" data-k="*">×</button>
+      <button type="button" class="calc-key" data-k="4">4</button>
+      <button type="button" class="calc-key" data-k="5">5</button>
+      <button type="button" class="calc-key" data-k="6">6</button>
+      <button type="button" class="calc-key op" data-k="-">−</button>
+      <button type="button" class="calc-key" data-k="1">1</button>
+      <button type="button" class="calc-key" data-k="2">2</button>
+      <button type="button" class="calc-key" data-k="3">3</button>
+      <button type="button" class="calc-key op" data-k="+">+</button>
+      <button type="button" class="calc-key fn" data-act="neg">±</button>
+      <button type="button" class="calc-key" data-k="0">0</button>
+      <button type="button" class="calc-key" data-k=".">.</button>
+      <button type="button" class="calc-key eq" data-act="eq">=</button>
+    </div>
+    <div class="calc-hint">支援主鍵盤與右側數字鍵｜Enter 計算・Backspace 退格</div>
+  </div>
+
+  <!-- Help Modal (#7) -->
+  <div class="help-modal" id="helpModal">
+    <div class="help-card">
+      <div class="help-head">
+        <span>❓ Drawboard 風格 PDF 批註器｜操作說明</span>
+        <button type="button" class="calc-mini-btn" id="btnHelpClose">✕</button>
+      </div>
+      <div class="help-body">
+        <div class="help-grid">
+          <div class="help-box"><strong>✏️ 雙層輪盤與自訂快捷</strong>點擊左下角圓球展開雙層輪盤；右側快捷區支援按 <code>＋</code> 新增筆槽、拖曳換位或在 <code>▾</code> 浮層按 ◀/▶ 調整順序。<code>📐 直尺</code> 與 <code>🧭 量角器</code> 為開關模式，點擊不會切掉手上的畫筆。</div>
+          <div class="help-box"><strong>👆 移動模式與四向方向盤</strong>點頂部 <code>👆 移動</code> 可拖曳平移 PDF 並開啟右下角四向方向盤；批註中也可按住 <kbd>Space</kbd> 或滑鼠中鍵暫時平移。</div>
+          <div class="help-box"><strong>〰 多樣態底線與自動校正</strong>在 <code>🖍 螢光</code> 切換 <code>U̲ 底線</code> 後，可選實線、虛線、波浪線、雙底線，拖曳反白 PDF 文字自動對齊；一般畫筆手繪圖形停頓 0.5 秒自動校正。</div>
+          <div class="help-box"><strong>✋ 圈選縮放、複製貼上與編輯</strong>選取模式可套索多選、拉動四角白色方塊縮放（按 <kbd>Shift</kbd> 等比例）、<kbd>Ctrl+C</kbd>/<kbd>Ctrl+V</kbd> 複製貼上、雙擊文字方塊原地編輯。</div>
+          <div class="help-box"><strong>📌 截圖釘選、白板與計算機</strong>按 <kbd>Ctrl+V</kbd> 預設將截圖貼在 PDF 上，點選後按 <code>📌 釘選</code> 即浮動於最上層（批註畫在下方）。浮動白板與計算機預設點外面自動收合，按 <code>📌</code> 可釘選常駐。</div>
+          <div class="help-box"><strong>📊 插入工具與頁面管理</strong><code>➕ 插入 ▾</code> 提供 8×8 格網快速插表格與 <code>-5/+5</code> 坐標軸設定；左側縮圖列可點 <code>↑</code>/<code>↓</code> 調換頁序或點 <code>📄</code> 複製乾淨無批註頁。</div>
+          <div class="help-box" style="grid-column:span 2"><strong>⌨️ 常用快捷鍵</strong><kbd>Ctrl+Z</kbd> 復原｜<kbd>Ctrl+Y</kbd>／<kbd>Ctrl+Shift+Z</kbd> 重做｜<kbd>Ctrl+C</kbd> 複製批註｜<kbd>Ctrl+V</kbd> 貼上截圖或批註｜<kbd>Delete</kbd> 刪除（5秒內可復原）｜<kbd>Space</kbd> 暫時平移｜<kbd>Shift</kbd> 角度鎖定／等比縮放｜<kbd>?</kbd> 說明</div>
+        </div>
+        <div class="help-copyright">投商曲豆丘山修訂｜Drawboard 風格 PDF 批註器 全能旗艦版 v4｜僅供教學使用</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="slot-popover" id="slotPopover"></div>
+  <div class="toast" id="toast"></div>
+
+  <script>
+    if (window.pdfjsLib) {
+      pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+    }
+
+    // ========================================================================
+    // Core State (Virtual Page List for #7 & #8)
+    // ========================================================================
+    let pdfBytes = null, pdfDoc = null, fileName = '', pagesMeta = [], curIdx = 0, zoom = 1.25;
+    let annotOn = true, panMode = false, spacePan = false, panActive = false, panStart = null;
+    let tool = 'pen', color = '#E11D48', width = 3, dashed = false, filled = false, ulStyle = 'solid';
+    let drawing = false, curStroke = null, poly = null, laser = [];
+    let selIndices = [], lassoPts = null, dragMode = null, dragHandle = -1, dragLast = null, resizeOrigin = null;
+    let clipboardStrokes = [];
+    let inkTimer = null, inkAnchor = null, snapLock = null;
+    const imgCache = new Map();
+    const strokesByPage = {};
+    const redoByPage = {};
+    const geo = {
+      ruler: { on: false, x: 0.5, y: 0.45, angle: 0, len: 400, h: 56 },
+      protractor: { on: false, x: 0.5, y: 0.62, angle: 0, r: 150 },
+      activeDrag: null
+    };
+
+    // Dynamic Slots (#2 & #3)
+    const DEFAULT_SLOTS = [
+      { id:'pen1',       icon:'✏️', sub:'筆1', tool:'pen',         color:'#E11D48', width:3, dashed:false, filled:false, ulStyle:'solid', configurable:true },
+      { id:'pen2',       icon:'✏️', sub:'筆2', tool:'pen',         color:'#1D4ED8', width:6, dashed:false, filled:false, ulStyle:'solid', configurable:true },
+      { id:'pen3',       icon:'✏️', sub:'筆3', tool:'pen',         color:'#0F766E', width:3, dashed:true,  filled:false, ulStyle:'solid', configurable:true },
+      { id:'hl',         icon:'🖍', sub:'螢光', tool:'highlighter', color:'#FACC15', width:8, dashed:false, filled:false, ulStyle:'wavy',  configurable:true },
+      { id:'shape',      icon:'📐', sub:'幾何', tool:'line',        color:'#E11D48', width:4, dashed:false, filled:false, ulStyle:'solid', configurable:true },
+      { id:'text',       icon:'🔤', sub:'文字', tool:'text',        color:'#E11D48', width:5, dashed:false, filled:false, ulStyle:'solid', configurable:true },
+      { id:'ruler',      icon:'📏', sub:'直尺', tool:'ruler',       color:'#2563EB', width:4, dashed:false, filled:false, ulStyle:'solid', configurable:false, isToggle:true },
+      { id:'protractor', icon:'🧭', sub:'量角器', tool:'protractor',  color:'#0F766E', width:4, dashed:false, filled:false, ulStyle:'solid', configurable:false, isToggle:true },
+      { id:'laser',      icon:'🔴', sub:'雷射', tool:'laser',       color:'#E11D48', width:4, dashed:false, filled:false, ulStyle:'solid', configurable:false },
+      { id:'eraser',     icon:'🧹', sub:'橡皮', tool:'eraser',      color:'#94A3B8', width:6, dashed:false, filled:false, ulStyle:'solid', configurable:true },
+      { id:'select',     icon:'✋', sub:'選取', tool:'select',      color:'#38BDF8', width:6, dashed:false, filled:false, ulStyle:'solid', configurable:false }
+    ];
+    let slotList = loadSlotList();
+    let activeSlotId = slotList[0].id, wheelOpen = false, popId = null;
+
+    function loadSlotList() {
+      try {
+        const raw = localStorage.getItem('pdf_annot_slots_v4');
+        if (raw) {
+          const arr = JSON.parse(raw);
+          if (Array.isArray(arr) && arr.length >= 6) return arr;
+        }
+      } catch (_) {}
+      return JSON.parse(JSON.stringify(DEFAULT_SLOTS));
+    }
+    function saveSlotList() {
+      try { localStorage.setItem('pdf_annot_slots_v4', JSON.stringify(slotList)); } catch (_) {}
+    }
+    function getSlot(id) { return slotList.find(s => s.id === id) || slotList[0]; }
+
+    const pdfCanvas = document.getElementById('pdfCanvas');
+    const inkCanvas = document.getElementById('inkCanvas');
+    const inkCtx = inkCanvas.getContext('2d');
+    const pageShell = document.getElementById('pageShell');
+    const emptyDrop = document.getElementById('emptyDrop');
+    const auxToolbar = document.getElementById('auxToolbar');
+    const extDrawer = document.getElementById('extDrawer');
+    const slotPopover = document.getElementById('slotPopover');
+    const radialWrap = document.getElementById('radialWrap');
+    const radialWheel = document.getElementById('radialWheel');
+    const stageScroll = document.getElementById('stageScroll');
+    const textLayerEl = document.getElementById('textLayer');
+    const selBar = document.getElementById('selBar');
+    const selPinBtn = document.getElementById('selPinBtn');
+    const toastEl = document.getElementById('toast');
+
+    function toast(msg, action) {
+      toastEl.innerHTML = '';
+      const sp = document.createElement('span'); sp.textContent = msg; toastEl.appendChild(sp);
+      toastEl.classList.toggle('has-action', Boolean(action));
+      if (action && action.label && action.onClick) {
+        const b = document.createElement('button');
+        b.type = 'button'; b.className = 'toast-undo'; b.textContent = action.label;
+        b.onclick = () => { action.onClick(); toastEl.classList.remove('show'); };
+        toastEl.appendChild(b);
+      }
+      toastEl.classList.add('show');
+      clearTimeout(toastEl._t);
+      toastEl._t = setTimeout(() => toastEl.classList.remove('show'), action ? 5000 : 2200);
+    }
+    function hexRgba(hex, a) {
+      const m = /^#?([a-f\d]{2})([a-f\d]{2})([a-f\d]{2})$/i.exec(hex || '#1D4ED8');
+      return m ? `rgba(${parseInt(m[1],16)},${parseInt(m[2],16)},${parseInt(m[3],16)},${a})` : `rgba(29,78,216,${a})`;
+    }
+    function curPageId() { return pagesMeta[curIdx] ? pagesMeta[curIdx].id : ''; }
+    function getPageStrokes(pid = curPageId()) { return pid ? (strokesByPage[pid] || (strokesByPage[pid] = [])) : []; }
+    function getPageRedo(pid = curPageId()) { return pid ? (redoByPage[pid] || (redoByPage[pid] = [])) : []; }
+
+    function storageKey() { return fileName && pdfDoc ? `pdf_annot_v2_${fileName}_${pdfDoc.numPages}` : ''; }
+    function autoSave() {
+      if (!storageKey()) return;
+      try { localStorage.setItem(storageKey(), JSON.stringify({ savedAt: Date.now(), pagesMeta, strokesByPage })); } catch (_) {}
+    }
+    function tryRestoreAutoSave() {
+      if (!storageKey()) return;
+      try {
+        const raw = localStorage.getItem(storageKey());
+        if (!raw) return;
+        const data = JSON.parse(raw);
+        if (data && Array.isArray(data.pagesMeta) && data.pagesMeta.length) pagesMeta = data.pagesMeta;
+        if (data && data.strokesByPage) {
+          Object.assign(strokesByPage, data.strokesByPage);
+          toast('🟢 已自動還原上次批註與頁序');
+        }
+      } catch (_) {}
+    }
+
+    // ========================================================================
+    // PDF Loading (Tablet-friendly fallback & error messages)
+    // ========================================================================
+    async function loadPdfFile(file) {
+      if (!file) return;
+      if (!window.pdfjsLib) return toast('❌ 未載入 PDF 引擎，請確認網路連線');
+      try {
+        toast('⏳ 正在載入 PDF...');
+        fileName = file.name;
+        pdfBytes = new Uint8Array(await file.arrayBuffer());
+        try {
+          pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice(0) }).promise;
+        } catch (workerErr) {
+          pdfDoc = await pdfjsLib.getDocument({ data: pdfBytes.slice(0), disableWorker: true }).promise;
+        }
+        pagesMeta = Array.from({ length: pdfDoc.numPages }, (_, i) => ({ id: `p_${i + 1}`, pdfPage: i + 1 }));
+        curIdx = 0;
+        Object.keys(strokesByPage).forEach(k => delete strokesByPage[k]);
+        document.getElementById('docName').textContent = fileName;
+        document.getElementById('btnSaveMenu').disabled = false;
+        document.getElementById('btnInsertMenu').disabled = false;
+        document.getElementById('btnAnnotToggle').disabled = false;
+        document.getElementById('btnPanToggle').disabled = false;
+        emptyDrop.style.display = 'none';
+        pageShell.classList.add('ready');
+        auxToolbar.classList.add('open');
+        radialWrap.classList.add('visible');
+        document.getElementById('floatUndoRedo').classList.add('visible');
+        document.getElementById('floatPageZoom').classList.add('visible');
+        tryRestoreAutoSave();
+        await renderPage(0);
+        await renderThumbnails();
+    
+    // ========================================================================
+    // v3 Enhancements: #2 Table Grid & Steppers, #3 Calc/WB Pin, #7 Help Modal
+    // ========================================================================
+    // #2 Visual 8x8 Table Grid Picker
+    (() => {
+      const grid = document.getElementById('tblGridPicker');
+      const hint = document.getElementById('tblGridHint');
+      const cells = [];
+      for (let r = 1; r <= 8; r++) {
+        for (let c = 1; c <= 8; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'tbl-cell';
+          cell.dataset.r = r; cell.dataset.c = c;
+          cell.onmouseenter = () => {
+            hint.textContent = `${r} × ${c}`;
+            cells.forEach(x => x.classList.toggle('hi', Number(x.dataset.r) <= r && Number(x.dataset.c) <= c));
+          };
+          cell.onclick = () => {
+            document.getElementById('insRows').value = r;
+            document.getElementById('insCols').value = c;
+            document.getElementById('btnDoInsertTable').click();
+          };
+          cells.push(cell); grid.appendChild(cell);
+        }
+      }
+      // Steppers (-5, -1, +1, +5)
+      document.querySelectorAll('[data-step]').forEach(btn => {
+        btn.onclick = () => {
+          const [id, delta] = btn.dataset.step.split(':');
+          const inp = document.getElementById(id);
+          if (!inp) return;
+          let v = (parseInt(inp.value, 10) || 0) + parseInt(delta, 10);
+          if (inp.min !== '') v = Math.max(Number(inp.min), v);
+          if (inp.max !== '') v = Math.min(Number(inp.max), v);
+          inp.value = v;
+        };
+      });
+      // Coordinate Presets
+      document.querySelectorAll('[data-cpreset]').forEach(btn => {
+        btn.onclick = () => {
+          const [x1, x2, y1, y2] = btn.dataset.cpreset.split(',');
+          document.getElementById('insXMin').value = x1;
+          document.getElementById('insXMax').value = x2;
+          document.getElementById('insYMin').value = y1;
+          document.getElementById('insYMax').value = y2;
+        };
+      });
+    })();
+
+    // #3 Pin toggle for Calculator & Floating Whiteboard (unpinned auto-closes on outside click)
+    let wbPinned = false, calcPinned = false;
+    document.getElementById('btnWbPin').onclick = (e) => {
+      e.stopPropagation(); wbPinned = !wbPinned;
+      e.currentTarget.classList.toggle('pinned', wbPinned);
+      toast(wbPinned ? '📌 白板已釘選常駐' : '已取消釘選白板（點外面自動收合）');
+    };
+    document.getElementById('btnCalcPin').onclick = (e) => {
+      e.stopPropagation(); calcPinned = !calcPinned;
+      e.currentTarget.classList.toggle('pinned', calcPinned);
+      toast(calcPinned ? '📌 計算機已釘選常駐' : '已取消釘選計算機（點外面自動收合）');
+    };
+    document.addEventListener('pointerdown', (e) => {
+      if (dockPicker.classList.contains('open') && !dockPicker.contains(e.target) && !e.target.closest('#btnDock')) {
+        dockPicker.classList.remove('open');
+      }
+      if (wbPanel.classList.contains('open') && !wbPinned && !wbPanel.contains(e.target) && !e.target.closest('#btnWbToggle')) {
+        wbPanel.classList.remove('open'); btnWbToggle.classList.remove('active');
+      }
+      if (calcPanel.classList.contains('open') && !calcPinned && !calcPanel.contains(e.target) && !e.target.closest('#btnCalcToggle')) {
+        toggleCalc(false);
+      }
+    });
+
+    // #7 Help Modal
+    const helpModal = document.getElementById('helpModal');
+    document.getElementById('btnHelp').onclick = () => helpModal.classList.add('open');
+    document.getElementById('btnHelpClose').onclick = () => helpModal.classList.remove('open');
+    helpModal.onclick = (e) => { if (e.target === helpModal) helpModal.classList.remove('open'); };
+    window.addEventListener('keydown', (e) => {
+      if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if (e.key === '?' || (e.shiftKey && e.key === '/')) { e.preventDefault(); helpModal.classList.toggle('open'); }
+      if (e.key === 'Escape' && helpModal.classList.contains('open')) helpModal.classList.remove('open');
+    });
+
+    renderExtDrawer();
+        activateSlot(slotList[0].id, false);
+        toast('✅ 載入完成（投商曲豆丘山修訂）');
+      } catch (err) {
+        console.error(err);
+        toast('❌ 無法開啟此 PDF（可能已加密或檔案損毀）');
+      }
+    }
+
+    // ========================================================================
+    // Thumbnails with Duplicate Clean Page (#7) & Reorder (#8)
+    // ========================================================================
+    async function renderThumbnails() {
+      const host = document.getElementById('thumbSidebar');
+      host.innerHTML = '';
+      for (let i = 0; i < pagesMeta.length; i++) {
+        const meta = pagesMeta[i];
+        const page = await pdfDoc.getPage(meta.pdfPage);
+        const vp = page.getViewport({ scale: 0.21 });
+        const item = document.createElement('div');
+        item.className = 'thumb-item' + (i === curIdx ? ' active' : '');
+        const c = document.createElement('canvas');
+        c.width = vp.width; c.height = vp.height;
+        await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        const foot = document.createElement('div'); foot.className = 'thumb-foot';
+        const lbl = document.createElement('span'); lbl.className = 'thumb-label';
+        lbl.textContent = `P.${i + 1}` + (meta.isCopy ? ' (複)' : '');
+        const acts = document.createElement('div'); acts.className = 'thumb-acts';
+        acts.innerHTML = `
+          <button type="button" class="thumb-act" data-act="up" title="往前移">↑</button>
+          <button type="button" class="thumb-act" data-act="down" title="往後移">↓</button>
+          <button type="button" class="thumb-act" data-act="dup" title="複製乾淨頁（無批註）">📄</button>
+          ${pagesMeta.length > 1 ? '<button type="button" class="thumb-act del" data-act="del" title="刪除此頁">✕</button>' : ''}`;
+        acts.querySelectorAll('.thumb-act').forEach(btn => {
+          btn.onclick = async (e) => {
+            e.stopPropagation();
+            const act = btn.dataset.act;
+            if (act === 'up' && i > 0) {
+              [pagesMeta[i - 1], pagesMeta[i]] = [pagesMeta[i], pagesMeta[i - 1]];
+              if (curIdx === i) curIdx = i - 1; else if (curIdx === i - 1) curIdx = i;
+              autoSave(); await renderThumbnails(); await renderPage(curIdx);
+            } else if (act === 'down' && i < pagesMeta.length - 1) {
+              [pagesMeta[i + 1], pagesMeta[i]] = [pagesMeta[i], pagesMeta[i + 1]];
+              if (curIdx === i) curIdx = i + 1; else if (curIdx === i + 1) curIdx = i;
+              autoSave(); await renderThumbnails(); await renderPage(curIdx);
+            } else if (act === 'dup') {
+              await duplicateCleanPage(i);
+            } else if (act === 'del' && pagesMeta.length > 1) {
+              pagesMeta.splice(i, 1);
+              curIdx = Math.min(curIdx, pagesMeta.length - 1);
+              autoSave(); await renderThumbnails(); await renderPage(curIdx);
+              toast('🗑️ 已移除該頁面');
+            }
+          };
+        });
+        foot.append(lbl, acts);
+        item.append(c, foot);
+        item.onclick = () => renderPage(i);
+        host.appendChild(item);
+      }
+    }
+
+    async function duplicateCleanPage(idx = curIdx) {
+      if (!pdfDoc || !pagesMeta[idx]) return;
+      const src = pagesMeta[idx];
+      const newMeta = { id: 'p_' + Date.now() + '_' + Math.floor(Math.random() * 999), pdfPage: src.pdfPage, isCopy: true };
+      pagesMeta.splice(idx + 1, 0, newMeta);
+      strokesByPage[newMeta.id] = [];
+      curIdx = idx + 1;
+      autoSave();
+      await renderThumbnails();
+      await renderPage(curIdx);
+      toast('📄 已複製乾淨無批註頁面');
+    }
+
+    async function renderPage(idx) {
+      if (!pdfDoc || !pagesMeta.length) return;
+      curIdx = Math.max(0, Math.min(pagesMeta.length - 1, idx));
+      const meta = pagesMeta[curIdx];
+      const page = await pdfDoc.getPage(meta.pdfPage);
+      const vp = page.getViewport({ scale: zoom });
+      pdfCanvas.width = vp.width; pdfCanvas.height = vp.height;
+      await page.render({ canvasContext: pdfCanvas.getContext('2d'), viewport: vp }).promise;
+      const dpr = window.devicePixelRatio || 1;
+      inkCanvas.style.width = vp.width + 'px'; inkCanvas.style.height = vp.height + 'px';
+      inkCanvas.width = Math.floor(vp.width * dpr); inkCanvas.height = Math.floor(vp.height * dpr);
+      inkCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      document.getElementById('pageBadge').textContent = `${curIdx + 1} / ${pagesMeta.length}`;
+      document.getElementById('zoomBadge').textContent = `${Math.round(zoom * 100)}%`;
+      document.getElementById('btnPrev').disabled = curIdx <= 0;
+      document.getElementById('btnNext').disabled = curIdx >= pagesMeta.length - 1;
+      document.getElementById('btnZoomOut').disabled = false;
+      document.getElementById('btnZoomIn').disabled = false;
+      document.querySelectorAll('.thumb-item').forEach((el, i) => el.classList.toggle('active', i === curIdx));
+      poly = null; selIndices = []; lassoPts = null; hideSelBar();
+      await renderPdfTextLayer(page, vp);
+      redrawInk();
+    }
+
+    async function renderPdfTextLayer(page, vp) {
+      textLayerEl.innerHTML = '';
+      textLayerEl.style.width = vp.width + 'px';
+      textLayerEl.style.height = vp.height + 'px';
+      try {
+        const tc = await page.getTextContent();
+        tc.items.forEach(item => {
+          if (!item.str) return;
+          const tx = pdfjsLib.Util.transform(vp.transform, item.transform);
+          const fontH = Math.hypot(tx[2], tx[3]) || Math.abs(tx[0]) || 12;
+          const angle = Math.atan2(tx[1], tx[0]);
+          const span = document.createElement('span');
+          span.textContent = item.str;
+          span.style.left = tx[4] + 'px';
+          span.style.top = (tx[5] - fontH * 0.88) + 'px';
+          span.style.fontSize = fontH + 'px';
+          span.style.fontFamily = 'sans-serif';
+          if (Math.abs(angle) > 0.01) span.style.transform = `rotate(${angle}rad)`;
+          if (item.width > 0) span.style.width = (item.width * vp.scale) + 'px';
+          textLayerEl.appendChild(span);
+        });
+      } catch (_) {}
+    }
+
+    // ========================================================================
+    // Stroke Rendering (#1 Wavy/Double Underline, #5 Image, #10 Table & Coord)
+    // ========================================================================
+    function getImgObj(dataUrl) {
+      if (imgCache.has(dataUrl)) return imgCache.get(dataUrl);
+      const im = new Image();
+      im.onload = () => redrawInk();
+      im.src = dataUrl;
+      imgCache.set(dataUrl, im);
+      return im;
+    }
+
+    function drawStroke(ctx, st, W, H) {
+      if (!st) return;
+      // #1 & #11 Text Highlight / Multi-Style Underline (solid, dashed, wavy, double)
+      if ((st.tool === 'text-highlight' || st.tool === 'text-underline') && st.rects && st.rects.length) {
+        ctx.save();
+        if (st.tool === 'text-highlight') {
+          ctx.fillStyle = hexRgba(st.color, 0.36);
+          st.rects.forEach(r => {
+            ctx.beginPath();
+            ctx.roundRect(r.x * W - 2, r.y * H, r.w * W + 4, r.h * H, 4);
+            ctx.fill();
+          });
+        } else {
+          ctx.strokeStyle = st.color;
+          ctx.lineWidth = Math.max(2.2, (st.width || 4) * 0.5);
+          ctx.lineCap = 'round';
+          const style = st.ulStyle || (st.dashed ? 'dashed' : 'solid');
+          if (style === 'dashed') ctx.setLineDash([8, 6]);
+          st.rects.forEach(r => {
+            const x1 = r.x * W, x2 = (r.x + r.w) * W, y = (r.y + r.h) * H - 1;
+            if (style === 'wavy') {
+              ctx.beginPath();
+              const amp = 2.6, wl = 8;
+              ctx.moveTo(x1, y);
+              for (let x = x1; x <= x2; x += 2) {
+                ctx.lineTo(x, y + Math.sin(((x - x1) / wl) * Math.PI * 2) * amp);
+              }
+              ctx.stroke();
+            } else if (style === 'double') {
+              ctx.beginPath();
+              ctx.moveTo(x1, y - 2); ctx.lineTo(x2, y - 2);
+              ctx.moveTo(x1, y + 2); ctx.lineTo(x2, y + 2);
+              ctx.stroke();
+            } else {
+              ctx.beginPath(); ctx.moveTo(x1, y); ctx.lineTo(x2, y); ctx.stroke();
+            }
+          });
+        }
+        ctx.restore();
+        return;
+      }
+
+      // #5 Embedded Screenshot / Image on PDF
+      if (st.tool === 'image' && st.dataUrl) {
+        const im = getImgObj(st.dataUrl);
+        if (im.complete && im.naturalWidth) {
+          ctx.save();
+          ctx.drawImage(im, st.x * W, st.y * H, st.w * W, st.h * H);
+          ctx.restore();
+        }
+        return;
+      }
+
+      // #10 Blank Table (n x m)
+      if (st.tool === 'table') {
+        const x = st.x * W, y = st.y * H, w = st.w * W, h = st.h * H;
+        const rows = Math.max(1, st.rows || 3), cols = Math.max(1, st.cols || 4);
+        ctx.save();
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        ctx.fillRect(x, y, w, h);
+        ctx.strokeStyle = st.color || '#0F172A';
+        ctx.lineWidth = Math.max(1.5, (st.width || 2) * 0.7);
+        ctx.strokeRect(x, y, w, h);
+        for (let r = 1; r < rows; r++) {
+          const yy = y + (h * r) / rows;
+          ctx.beginPath(); ctx.moveTo(x, yy); ctx.lineTo(x + w, yy); ctx.stroke();
+        }
+        for (let c = 1; c < cols; c++) {
+          const xx = x + (w * c) / cols;
+          ctx.beginPath(); ctx.moveTo(xx, y); ctx.lineTo(xx, y + h); ctx.stroke();
+        }
+        ctx.restore();
+        return;
+      }
+
+      // #10 Cartesian Coordinate System
+      if (st.tool === 'coord') {
+        const x = st.x * W, y = st.y * H, w = st.w * W, h = st.h * H;
+        const xMin = st.xMin ?? -5, xMax = st.xMax ?? 5, yMin = st.yMin ?? -5, yMax = st.yMax ?? 5;
+        const xSpan = Math.max(1, xMax - xMin), ySpan = Math.max(1, yMax - yMin);
+        const pad = 18;
+        const gx = x + pad, gy = y + pad, gw = Math.max(20, w - pad * 2), gh = Math.max(20, h - pad * 2);
+        const toX = v => gx + ((v - xMin) / xSpan) * gw;
+        const toY = v => gy + gh - ((v - yMin) / ySpan) * gh;
+        const ox = Math.max(gx, Math.min(gx + gw, toX(0)));
+        const oy = Math.max(gy, Math.min(gy + gh, toY(0)));
+        ctx.save();
+        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        ctx.fillRect(x, y, w, h);
+        if (st.showGrid) {
+          ctx.strokeStyle = 'rgba(148,163,184,0.45)';
+          ctx.lineWidth = 1;
+          for (let v = Math.ceil(xMin); v <= Math.floor(xMax); v++) {
+            const px = toX(v); ctx.beginPath(); ctx.moveTo(px, gy); ctx.lineTo(px, gy + gh); ctx.stroke();
+          }
+          for (let v = Math.ceil(yMin); v <= Math.floor(yMax); v++) {
+            const py = toY(v); ctx.beginPath(); ctx.moveTo(gx, py); ctx.lineTo(gx + gw, py); ctx.stroke();
+          }
+        }
+        ctx.strokeStyle = st.color || '#0F172A';
+        ctx.fillStyle = st.color || '#0F172A';
+        ctx.lineWidth = 2;
+        // X axis + arrow
+        ctx.beginPath(); ctx.moveTo(gx - 6, oy); ctx.lineTo(gx + gw + 10, oy); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(gx + gw + 10, oy); ctx.lineTo(gx + gw + 2, oy - 4); ctx.lineTo(gx + gw + 2, oy + 4); ctx.closePath(); ctx.fill();
+        // Y axis + arrow
+        ctx.beginPath(); ctx.moveTo(ox, gy + gh + 6); ctx.lineTo(ox, gy - 10); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(ox, gy - 10); ctx.lineTo(ox - 4, gy - 2); ctx.lineTo(ox + 4, gy - 2); ctx.closePath(); ctx.fill();
+        // Ticks & numbers
+        ctx.font = '700 10.5px sans-serif';
+        ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+        const stepX = xSpan > 16 ? 2 : 1, stepY = ySpan > 16 ? 2 : 1;
+        for (let v = Math.ceil(xMin); v <= Math.floor(xMax); v += stepX) {
+          if (v === 0) continue;
+          const px = toX(v);
+          ctx.beginPath(); ctx.moveTo(px, oy - 3); ctx.lineTo(px, oy + 3); ctx.stroke();
+          ctx.fillText(String(v), px, oy + 5);
+        }
+        ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+        for (let v = Math.ceil(yMin); v <= Math.floor(yMax); v += stepY) {
+          if (v === 0) continue;
+          const py = toY(v);
+          ctx.beginPath(); ctx.moveTo(ox - 3, py); ctx.lineTo(ox + 3, py); ctx.stroke();
+          ctx.fillText(String(v), ox - 5, py);
+        }
+        ctx.font = '900 12px sans-serif';
+        ctx.textAlign = 'left'; ctx.textBaseline = 'bottom'; ctx.fillText('x', gx + gw + 6, oy - 5);
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top'; ctx.fillText('y', ox + 6, gy - 12);
+        ctx.font = '700 10.5px sans-serif'; ctx.textAlign = 'right'; ctx.textBaseline = 'top'; ctx.fillText('O', ox - 4, oy + 4);
+        ctx.restore();
+        return;
+      }
+
+      ctx.save();
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.strokeStyle = st.color;
+      ctx.lineWidth = st.tool === 'highlighter' ? st.width * 3.2 : st.width;
+      if (st.tool === 'highlighter') ctx.globalAlpha = 0.30;
+      if (st.dashed && st.tool !== 'text') ctx.setLineDash([Math.max(8, st.width * 2.2), Math.max(5, st.width * 1.5)]);
+      const pts = st.points || [];
+      if (st.tool === 'text' && pts.length) {
+        const fs = st.fontSize || Math.max(18, st.width * 4.5);
+        ctx.font = `800 ${fs}px "Microsoft JhengHei", sans-serif`;
+        ctx.textBaseline = 'top';
+        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+        ctx.strokeText(st.text || '', pts[0].x * W, pts[0].y * H);
+        ctx.fillStyle = st.color; ctx.fillText(st.text || '', pts[0].x * W, pts[0].y * H);
+      } else if (st.tool === 'line' && pts.length >= 2) {
+        ctx.beginPath(); ctx.moveTo(pts[0].x * W, pts[0].y * H); ctx.lineTo(pts[1].x * W, pts[1].y * H); ctx.stroke();
+      } else if (st.tool === 'arrow' && pts.length >= 2) {
+        const x1 = pts[0].x * W, y1 = pts[0].y * H, x2 = pts[1].x * W, y2 = pts[1].y * H;
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+        const ang = Math.atan2(y2 - y1, x2 - x1), len = Math.max(12, st.width * 3);
+        ctx.setLineDash([]);
+        ctx.beginPath();
+        ctx.moveTo(x2, y2); ctx.lineTo(x2 - len * Math.cos(ang - Math.PI / 6), y2 - len * Math.sin(ang - Math.PI / 6));
+        ctx.moveTo(x2, y2); ctx.lineTo(x2 - len * Math.cos(ang + Math.PI / 6), y2 - len * Math.sin(ang + Math.PI / 6));
+        ctx.stroke();
+      } else if (st.tool === 'circle' && pts.length >= 2) {
+        const cx = pts[0].x * W, cy = pts[0].y * H, r = Math.hypot(pts[1].x * W - cx, pts[1].y * H - cy);
+        ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+        if (st.filled) { ctx.fillStyle = hexRgba(st.color, 0.22); ctx.fill(); }
+        ctx.stroke();
+      } else if (st.tool === 'ellipse' && pts.length >= 2) {
+        const x1 = pts[0].x * W, y1 = pts[0].y * H, x2 = pts[1].x * W, y2 = pts[1].y * H;
+        ctx.beginPath(); ctx.ellipse((x1 + x2) / 2, (y1 + y2) / 2, Math.abs(x2 - x1) / 2, Math.abs(y2 - y1) / 2, 0, 0, Math.PI * 2);
+        if (st.filled) { ctx.fillStyle = hexRgba(st.color, 0.22); ctx.fill(); }
+        ctx.stroke();
+      } else if (st.tool === 'polygon' && pts.length) {
+        ctx.beginPath(); ctx.moveTo(pts[0].x * W, pts[0].y * H);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x * W, pts[i].y * H);
+        if (st.closed) { ctx.closePath(); if (st.filled) { ctx.fillStyle = hexRgba(st.color, 0.22); ctx.fill(); } ctx.stroke(); }
+        else { if (st.hover) ctx.lineTo(st.hover.x * W, st.hover.y * H); ctx.stroke(); }
+      } else if (pts.length) {
+        ctx.beginPath(); ctx.moveTo(pts[0].x * W, pts[0].y * H);
+        for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x * W, pts[i].y * H);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function redrawInk() {
+      const W = pdfCanvas.width || 1, H = pdfCanvas.height || 1;
+      inkCtx.clearRect(0, 0, W, H);
+      const list = getPageStrokes();
+      list.forEach(st => drawStroke(inkCtx, st, W, H));
+      if (curStroke) drawStroke(inkCtx, curStroke, W, H);
+      if (poly) drawStroke(inkCtx, poly, W, H);
+      if (tool === 'select' && selIndices.length > 0) {
+        drawSelectionBox(inkCtx, list, selIndices, W, H);
+        positionSelBar(list, selIndices, W, H);
+      } else {
+        hideSelBar();
+      }
+      if (lassoPts && lassoPts.length >= 2) drawLasso(inkCtx, lassoPts, W, H);
+      drawRuler(inkCtx, geo.ruler, W, H);
+      drawProtractor(inkCtx, geo.protractor, W, H);
+      const now = performance.now();
+      laser = laser.filter(p => now - p.t < 750);
+      if (laser.length > 1) {
+        for (let i = 1; i < laser.length; i++) {
+          const a = Math.max(0, 1 - (now - laser[i].t) / 750);
+          inkCtx.save(); inkCtx.strokeStyle = `rgba(225,29,72,${a * 0.8})`; inkCtx.lineWidth = 6 * a + 2; inkCtx.lineCap = 'round';
+          inkCtx.beginPath(); inkCtx.moveTo(laser[i - 1].x, laser[i - 1].y); inkCtx.lineTo(laser[i].x, laser[i].y); inkCtx.stroke();
+          inkCtx.restore();
+        }
+        requestAnimationFrame(redrawInk);
+      }
+    }
+
+    function hideSelBar() { selBar.classList.remove('open'); }
+    function positionSelBar(list, indices, W, H) {
+      const b = getGroupBox(list, indices, W, H);
+      if (b.minX === Infinity) { hideSelBar(); return; }
+      const isSingleImg = indices.length === 1 && list[indices[0]] && list[indices[0]].tool === 'image';
+      selPinBtn.style.display = isSingleImg ? 'inline-flex' : 'none';
+      selBar.classList.add('open');
+      selBar.style.left = Math.max(6, Math.min(W - 190, b.minX)) + 'px';
+      selBar.style.top = Math.max(6, b.minY - 40) + 'px';
+    }
+
+    function snapShift(origin, px, py, W, H, shift) {
+      if (!shift || !origin) return { x: px / W, y: py / H };
+      const ox = origin.x * W, oy = origin.y * H, d = Math.hypot(px - ox, py - oy);
+      const ang = Math.round(Math.atan2(py - oy, px - ox) / (Math.PI / 4)) * (Math.PI / 4);
+      return { x: (ox + d * Math.cos(ang)) / W, y: (oy + d * Math.sin(ang)) / H };
+    }
+
+    function isTextMarkup(t) { return t === 'text-underline' || t === 'text-highlight'; }
+    function syncPointerMode() {
+      const isPan = panMode || spacePan;
+      const textMode = !isPan && annotOn && isTextMarkup(tool);
+      document.body.classList.toggle('text-markup-mode', textMode);
+      stageScroll.classList.toggle('pan-mode', isPan);
+      const active = !isPan && !textMode && annotOn && tool !== 'cursor';
+      inkCanvas.classList.toggle('active', active);
+      inkCanvas.classList.toggle('select-mode', !isPan && annotOn && tool === 'select');
+    }
+
+    function setTool(t) {
+      if (panMode) { panMode = false; btnPanToggle.classList.remove('active'); annotOn = true; btnAnnotToggle.classList.add('active'); }
+      tool = t; poly = null;
+      if (t !== 'select') { selIndices = []; hideSelBar(); }
+      document.querySelectorAll('.aux-toolbar [data-tool]').forEach(b => b.classList.toggle('active', b.dataset.tool === t));
+      syncPointerMode(); redrawInk();
+    }
+
+    function activateSlot(id, fromWheel) {
+      const s = getSlot(id);
+      if (s.isToggle) {
+        if (s.tool === 'ruler') {
+          geo.ruler.on = !geo.ruler.on;
+          toast(geo.ruler.on ? '📏 虛擬直尺已開啟' : '已關閉虛擬直尺');
+        } else if (s.tool === 'protractor') {
+          geo.protractor.on = !geo.protractor.on;
+          toast(geo.protractor.on ? '🧭 虛擬量角器已開啟' : '已關閉虛擬量角器');
+        }
+        syncMiniSlots(); redrawInk();
+        return;
+      }
+      activeSlotId = s.id;
+      color = s.color; width = s.width; dashed = s.dashed; filled = s.filled; ulStyle = s.ulStyle || 'solid';
+      setTool(s.tool);
+      document.getElementById('hubIcon').textContent = s.icon;
+      document.getElementById('hubSub').textContent = s.sub;
+      document.getElementById('radialHub').style.borderColor = s.color;
+      syncMiniSlots();
+      if (wheelOpen) renderRadialWheel();
+      if (fromWheel && (s.tool === 'cursor' || s.tool === 'select')) setWheelOpen(false);
+    }
+
+    // ========================================================================
+    // Dynamic Extendable Drawer (#2 Add + #3 Reorder)
+    // ========================================================================
+    let dragSlotIdx = -1;
+    function renderExtDrawer() {
+      extDrawer.innerHTML = '';
+      slotList.forEach((s, idx) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'mini-slot' + (['eraser','select','ruler','protractor','laser'].includes(s.tool) ? ' no-bar' : '');
+        wrap.dataset.wrap = s.id;
+        wrap.draggable = true;
+        wrap.ondragstart = () => { dragSlotIdx = idx; };
+        wrap.ondragover = (e) => { e.preventDefault(); wrap.classList.add('drag-over'); };
+        wrap.ondragleave = () => wrap.classList.remove('drag-over');
+        wrap.ondrop = (e) => {
+          e.preventDefault(); wrap.classList.remove('drag-over');
+          if (dragSlotIdx >= 0 && dragSlotIdx !== idx) {
+            const [moved] = slotList.splice(dragSlotIdx, 1);
+            slotList.splice(idx, 0, moved);
+            saveSlotList(); renderExtDrawer(); renderRadialWheel();
+          }
+          dragSlotIdx = -1;
+        };
+
+        const mainBtn = document.createElement('button');
+        mainBtn.className = 'mini-main';
+        const numMatch = s.sub.match(/\d+/);
+        const glyph = s.id === 'shape' ? (({line:'📏',arrow:'↗',circle:'⭕',ellipse:'⬭',polygon:'⬟'})[s.tool] || '📏') : s.icon;
+        mainBtn.innerHTML = (numMatch ? `<span class="mini-num">${numMatch[0]}</span>` : '') + `<span>${glyph}</span>`;
+        mainBtn.title = s.sub + '（可拖曳換位置）';
+        mainBtn.onclick = (e) => {
+          e.stopPropagation();
+          if (activeSlotId === s.id && tool === s.tool && s.configurable) {
+            popId === s.id ? closePopover() : openPopover(s.id);
+            return;
+          }
+          closePopover(); activateSlot(s.id, false);
+        };
+        wrap.appendChild(mainBtn);
+
+        if (!['eraser','select','ruler','protractor','laser'].includes(s.tool)) {
+          const bar = document.createElement('span');
+          bar.className = 'mini-bar';
+          wrap.appendChild(bar);
+        }
+        if (s.configurable) {
+          const caret = document.createElement('button');
+          caret.className = 'mini-caret';
+          caret.title = s.sub + ' 設定';
+          caret.innerHTML = '<svg viewBox="0 0 12 12" fill="currentColor"><path d="M2 3.5h8L6 8.8z"/></svg>';
+          caret.onclick = (e) => { e.stopPropagation(); popId === s.id ? closePopover() : openPopover(s.id); };
+          wrap.appendChild(caret);
+        }
+        extDrawer.appendChild(wrap);
+      });
+
+      const addBtn = document.createElement('button');
+      addBtn.className = 'mini-add-btn';
+      addBtn.title = '新增自訂筆槽';
+      addBtn.textContent = '＋';
+      addBtn.onclick = (e) => {
+        e.stopPropagation();
+        const customCnt = slotList.filter(s => s.tool === 'pen').length + 1;
+        const palette = ['#A855F7', '#EA580C', '#0284C7', '#16A34A', '#DB2777'];
+        const newSlot = {
+          id: 'custom_' + Date.now(),
+          icon: '✏️',
+          sub: '筆' + customCnt,
+          tool: 'pen',
+          color: palette[customCnt % palette.length],
+          width: 4, dashed: false, filled: false, ulStyle: 'solid',
+          configurable: true, isCustom: true
+        };
+        slotList.push(newSlot);
+        saveSlotList(); renderExtDrawer(); activateSlot(newSlot.id, false); openPopover(newSlot.id);
+        toast('✨ 已新增快捷：' + newSlot.sub);
+      };
+      extDrawer.appendChild(addBtn);
+      syncMiniSlots();
+    }
+
+    function syncMiniSlots() {
+      extDrawer.querySelectorAll('.mini-slot').forEach(wrap => {
+        const s = getSlot(wrap.dataset.wrap); if (!s) return;
+        const isAct = s.isToggle ? (s.tool === 'ruler' ? geo.ruler.on : geo.protractor.on) : (s.id === activeSlotId && tool === s.tool);
+        wrap.classList.toggle('active', isAct);
+        wrap.classList.toggle('pop-open', popId === s.id);
+        const bar = wrap.querySelector('.mini-bar');
+        if (bar) {
+          bar.style.borderTopColor = s.color;
+          bar.style.borderTopWidth = (s.tool === 'highlighter' ? 5 : Math.max(2, Math.min(4.5, s.width * 0.65))) + 'px';
+          bar.style.borderTopStyle = s.dashed ? 'dashed' : 'solid';
+        }
+      });
+    }
+
+    // ========================================================================
+    // Dual-Ring Radial Wheel (First 8 slots + #1 Wavy Underline in Outer Ring)
+    // ========================================================================
+    let wheelPen3Id = null;
+    let wheelMoreActive = false;
+
+    function getGeoCycleState() {
+      if (geo.ruler.on && geo.protractor.on) return 3;
+      if (geo.protractor.on) return 2;
+      if (geo.ruler.on) return 1;
+      return 0;
+    }
+    function cycleGeoTools() {
+      const next = (getGeoCycleState() + 1) % 4;
+      geo.ruler.on = (next === 1 || next === 3);
+      geo.protractor.on = (next === 2 || next === 3);
+      const msgs = ['已關閉尺規工具', '📏 已開啟直尺', '🧭 已開啟量角器', '📐 已開啟直尺＋量角器'];
+      toast(msgs[next]);
+      syncMiniSlots(); redrawInk(); renderRadialWheel();
+    }
+
+    function renderRadialWheel() {
+      const ns = 'http://www.w3.org/2000/svg';
+      radialWheel.innerHTML = '';
+      const arcPath = (r1, r2, a0, a1) => {
+        const s = a0 + 0.022, e = a1 - 0.022, lg = (e - s) > Math.PI ? 1 : 0;
+        return `M${(r2 * Math.cos(s)).toFixed(1)},${(r2 * Math.sin(s)).toFixed(1)} A${r2},${r2} 0 ${lg},1 ${(r2 * Math.cos(e)).toFixed(1)},${(r2 * Math.sin(e)).toFixed(1)} L${(r1 * Math.cos(e)).toFixed(1)},${(r1 * Math.sin(e)).toFixed(1)} A${r1},${r1} 0 ${lg},0 ${(r1 * Math.cos(s)).toFixed(1)},${(r1 * Math.sin(s)).toFixed(1)} Z`;
+      };
+
+      const pens = slotList.filter(s => s.tool === 'pen');
+      if (pens.length >= 3 && (!wheelPen3Id || !pens.slice(2).some(p => p.id === wheelPen3Id))) {
+        wheelPen3Id = pens[2].id;
+      }
+      const geoSt = getGeoCycleState();
+      const geoLabels = [
+        { icon: '📏', sub: '尺規', fill: 'rgba(15,23,42,0.9)', stroke: 'rgba(255,255,255,0.22)' },
+        { icon: '📏', sub: '直尺', fill: 'rgba(37,99,235,0.9)', stroke: '#93C5FD' },
+        { icon: '🧭', sub: '量角器', fill: 'rgba(15,118,110,0.92)', stroke: '#5EEAD4' },
+        { icon: '📐', sub: '尺+量', fill: 'rgba(180,83,9,0.94)', stroke: '#FACC15' }
+      ][geoSt];
+
+      const innerItems = [];
+      if (pens[0]) innerItems.push({ kind: 'slot', id: pens[0].id, label: pens[0].sub, dot: pens[0].color });
+      if (pens[1]) innerItems.push({ kind: 'slot', id: pens[1].id, label: pens[1].sub, dot: pens[1].color });
+      if (pens.length >= 3) {
+        const p3 = pens.find(p => p.id === wheelPen3Id) || pens[2];
+        innerItems.push({ kind: 'pen3', id: p3.id, label: p3.sub + (pens.length > 3 ? '▾' : ''), dot: p3.color });
+      }
+      innerItems.push({ kind: 'slot', id: 'hl', label: '螢光', dot: getSlot('hl').color });
+      innerItems.push({ kind: 'slot', id: 'shape', label: '幾何', dot: getSlot('shape').color });
+      innerItems.push({ kind: 'geo', id: 'geo', label: geoLabels.sub, customFill: geoLabels.fill, customStroke: geoLabels.stroke });
+      innerItems.push({ kind: 'slot', id: 'eraser', label: '橡皮' });
+      innerItems.push({ kind: 'slot', id: 'select', label: '選取' });
+      innerItems.push({ kind: 'more', id: 'more', label: '⋯更多' });
+
+      const step = (Math.PI * 2) / innerItems.length;
+      innerItems.forEach((it, i) => {
+        const a0 = -Math.PI / 2 + i * step - step / 2, a1 = a0 + step, mid = (a0 + a1) / 2;
+        const p = document.createElementNS(ns, 'path');
+        p.setAttribute('d', arcPath(36, 98, a0, a1));
+        p.setAttribute('class', 'radial-sector');
+        const isAct = (it.kind === 'more' && (wheelMoreActive || ['text','laser'].includes(tool) || panMode)) ||
+                      (it.kind === 'pen3' && !wheelMoreActive && pens.slice(2).some(x => x.id === activeSlotId)) ||
+                      (it.kind === 'slot' && !wheelMoreActive && activeSlotId === it.id && !panMode);
+        p.setAttribute('fill', it.customFill ? it.customFill : (isAct ? 'rgba(37,99,235,0.94)' : 'rgba(15,23,42,0.9)'));
+        p.setAttribute('stroke', it.customStroke ? it.customStroke : (isAct ? '#93C5FD' : 'rgba(255,255,255,0.22)'));
+        p.setAttribute('stroke-width', isAct || it.customStroke ? '1.8' : '1');
+        p.onclick = (e) => {
+          e.stopPropagation();
+          if (it.kind === 'geo') { cycleGeoTools(); return; }
+          if (it.kind === 'more') { wheelMoreActive = true; renderRadialWheel(); return; }
+          wheelMoreActive = false;
+          activateSlot(it.id, true);
+        };
+        radialWheel.appendChild(p);
+        const t = document.createElementNS(ns, 'text');
+        t.setAttribute('x', (67 * Math.cos(mid)).toFixed(1));
+        t.setAttribute('y', (67 * Math.sin(mid)).toFixed(1));
+        t.setAttribute('font-size', '11.5');
+        t.setAttribute('class', 'radial-label');
+        t.textContent = it.label;
+        radialWheel.appendChild(t);
+        if (it.dot) {
+          const d = document.createElementNS(ns, 'circle');
+          d.setAttribute('cx', (88 * Math.cos(mid)).toFixed(1));
+          d.setAttribute('cy', (88 * Math.sin(mid)).toFixed(1));
+          d.setAttribute('r', '4'); d.setAttribute('fill', it.dot); d.setAttribute('stroke', '#fff'); d.setAttribute('stroke-width', '1');
+          d.style.pointerEvents = 'none'; radialWheel.appendChild(d);
+        }
+      });
+
+      // Outer Ring
+      const cur = getSlot(activeSlotId);
+      let outer = [];
+      if (wheelMoreActive) {
+        outer = [
+          { t: 'moreTool', v: 'text', l: '🔤文字', act: tool === 'text' },
+          { t: 'moreTool', v: 'laser', l: '🔴雷射', act: tool === 'laser' },
+          { t: 'morePan', l: '👆移動', act: panMode }
+        ];
+        if (tool === 'text') {
+          outer = outer.concat(['#E11D48','#1D4ED8','#0F766E','#0F172A','#D97706'].map(c => ({ t: 'c', v: c, dot: c })));
+        }
+      } else if (cur.tool === 'pen') {
+        if (pens.length > 3 && pens.slice(2).some(x => x.id === cur.id)) {
+          pens.slice(2).forEach(px => outer.push({ t: 'pickPen', v: px.id, l: px.sub, act: px.id === cur.id }));
+        }
+        outer = outer.concat(
+          ['#E11D48','#1D4ED8','#0F766E','#0F172A','#FACC15'].map(c => ({ t: 'c', v: c, dot: c })),
+          [{ t: 'w', v: 3, l: '細', act: cur.width === 3 }, { t: 'w', v: 6, l: '中', act: cur.width === 6 }, { t: 'w', v: 11, l: '粗', act: cur.width === 11 }],
+          [{ t: 'd', l: cur.dashed ? '┄虛線' : '──實線', act: cur.dashed }]
+        );
+      } else if (cur.id === 'shape') {
+        const closed = ['circle','ellipse','polygon'].includes(cur.tool);
+        outer = ['line','arrow','circle','ellipse','polygon'].map(v => ({ t: 'st', v, l: ({line:'線',arrow:'箭',circle:'圓',ellipse:'橢',polygon:'多'})[v], act: cur.tool === v }))
+          .concat(['#E11D48','#1D4ED8','#0F766E','#0F172A','#FACC15'].map(c => ({ t: 'c', v: c, dot: c })))
+          .concat([
+            { t: 'f', l: cur.filled ? '■填滿' : '□空心', act: cur.filled, dis: !closed },
+            { t: 'd', l: cur.dashed ? '┄虛線' : '──實線', act: cur.dashed }
+          ]);
+      } else if (cur.id === 'hl') {
+        outer = [
+          { t: 'st', v: 'highlighter', l: '手繪', act: cur.tool === 'highlighter' },
+          { t: 'st', v: 'text-highlight', l: '吸光', act: cur.tool === 'text-highlight' },
+          { t: 'st', v: 'text-underline', l: '底線', act: cur.tool === 'text-underline' }
+        ].concat(['#FACC15','#FB7185','#60A5FA','#34D399'].map(c => ({ t: 'c', v: c, dot: c })))
+         .concat(cur.tool === 'text-underline' ? [
+           { t: 'ul', v: 'solid', l: '實', act: (cur.ulStyle || 'solid') === 'solid' },
+           { t: 'ul', v: 'dashed', l: '虛', act: cur.ulStyle === 'dashed' },
+           { t: 'ul', v: 'wavy', l: '波', act: cur.ulStyle === 'wavy' },
+           { t: 'ul', v: 'double', l: '雙', act: cur.ulStyle === 'double' }
+         ] : []);
+      } else if (cur.tool === 'eraser') {
+        outer = [{ t: 'noop', l: '🧹整筆', act: true }, { t: 'clear', l: '🗑️清空' }];
+      } else if (cur.tool === 'select') {
+        outer = [
+          { t: 'copy', l: '📋複製', dis: !selIndices.length },
+          { t: 'paste', l: '📋貼上', dis: !clipboardStrokes.length },
+          { t: 'delSel', l: '🗑️刪除', dis: !selIndices.length }
+        ];
+      }
+
+      if (outer.length) {
+        const span = outer.length <= 3 ? Math.PI * 0.72 : (outer.length >= 11 ? Math.PI * 1.92 : Math.PI * 1.65);
+        const st0 = -Math.PI / 2 - span / 2, stp = span / outer.length;
+        outer.forEach((o, i) => {
+          const a0 = st0 + i * stp, a1 = a0 + stp, mid = (a0 + a1) / 2;
+          const p = document.createElementNS(ns, 'path');
+          p.setAttribute('d', arcPath(104, 162, a0, a1));
+          p.setAttribute('class', 'radial-sector');
+          const isAct = o.act || (o.dot && cur.color.toLowerCase() === o.dot.toLowerCase());
+          p.setAttribute('fill', o.dis ? 'rgba(15,23,42,0.55)' : (isAct ? 'rgba(225,29,72,0.92)' : 'rgba(30,41,59,0.93)'));
+          p.setAttribute('stroke', 'rgba(255,255,255,0.2)');
+          p.style.opacity = o.dis ? '0.45' : '1';
+          p.onclick = (e) => {
+            e.stopPropagation();
+            if (o.dis) return;
+            if (o.t === 'pickPen') { wheelPen3Id = o.v; activateSlot(o.v, false); return; }
+            if (o.t === 'moreTool') { activateSlot(o.v, false); wheelMoreActive = true; renderRadialWheel(); return; }
+            if (o.t === 'morePan') { setPanMode(!panMode); setWheelOpen(false); return; }
+            if (o.t === 'clear') { clearCurrentPage(); setWheelOpen(false); return; }
+            if (o.t === 'copy') { copySelectedStrokes(); setWheelOpen(false); return; }
+            if (o.t === 'paste') { pasteCopiedStrokes(); setWheelOpen(false); return; }
+            if (o.t === 'delSel') { deleteSelectedStrokes(); setWheelOpen(false); return; }
+            if (o.t === 'c') cur.color = o.v;
+            else if (o.t === 'w') cur.width = o.v;
+            else if (o.t === 'd') cur.dashed = !cur.dashed;
+            else if (o.t === 'f') cur.filled = !cur.filled;
+            else if (o.t === 'st') cur.tool = o.v;
+            else if (o.t === 'ul') cur.ulStyle = o.v;
+            saveSlotList(); activateSlot(activeSlotId, false); renderExtDrawer();
+            if (popId === activeSlotId) renderPopover();
+          };
+          radialWheel.appendChild(p);
+          if (o.dot) {
+            const c = document.createElementNS(ns, 'circle');
+            c.setAttribute('cx', (133 * Math.cos(mid)).toFixed(1)); c.setAttribute('cy', (133 * Math.sin(mid)).toFixed(1));
+            c.setAttribute('r', isAct ? '10' : '8.5'); c.setAttribute('fill', o.dot); c.setAttribute('stroke', '#fff'); c.setAttribute('stroke-width', isAct ? '2.2' : '1.4');
+            c.style.pointerEvents = 'none'; radialWheel.appendChild(c);
+          } else {
+            const t = document.createElementNS(ns, 'text');
+            t.setAttribute('x', (133 * Math.cos(mid)).toFixed(1)); t.setAttribute('y', (133 * Math.sin(mid)).toFixed(1));
+            t.setAttribute('font-size', '10.8'); t.setAttribute('class', 'radial-label'); t.textContent = o.l;
+            radialWheel.appendChild(t);
+          }
+        });
+      }
+    }
+
+    function setWheelOpen(open) {
+      wheelOpen = open;
+      if (open) { closePopover(); renderRadialWheel(); }
+      radialWrap.classList.toggle('expanded', open);
+    }
+
+    function closePopover() { popId = null; slotPopover.classList.remove('open'); syncMiniSlots(); }
+    function openPopover(id) {
+      const s = getSlot(id); if (!s || !s.configurable) return;
+      setWheelOpen(false); popId = id; renderPopover(); slotPopover.classList.add('open'); syncMiniSlots();
+      const wrap = extDrawer.querySelector(`[data-wrap="${id}"]`);
+      if (!wrap) return;
+      const r = wrap.getBoundingClientRect(), pw = 242, ph = slotPopover.offsetHeight || 220;
+      let left = r.left - pw - 10, top = r.top + r.height / 2 - ph / 2;
+      if (auxToolbar.classList.contains('dock-left')) left = r.right + 10;
+      if (auxToolbar.classList.contains('dock-top')) { left = r.left + r.width / 2 - pw / 2; top = r.bottom + 10; }
+      if (auxToolbar.classList.contains('dock-bottom')) { left = r.left + r.width / 2 - pw / 2; top = r.top - ph - 10; }
+      slotPopover.style.left = Math.max(8, Math.min(window.innerWidth - pw - 8, left)) + 'px';
+      slotPopover.style.top = Math.max(66, Math.min(window.innerHeight - ph - 16, top)) + 'px';
+    }
+
+    function renderPopover() {
+      const s = getSlot(popId); if (!s) return;
+      const idx = slotList.findIndex(x => x.id === s.id);
+      const reorderRow = `<div class="sp-grid cols-2">
+        <button class="sp-opt" ${idx <= 0 ? 'disabled' : ''} onclick="moveSlot(${idx}, -1)">◀ 往前移</button>
+        <button class="sp-opt" ${idx >= slotList.length - 1 ? 'disabled' : ''} onclick="moveSlot(${idx}, 1)">▶ 往後移</button>
+      </div>`;
+      if (s.tool === 'text') {
+        const colors = ['#E11D48','#1D4ED8','#0F766E','#0F172A','#D97706','#7C3AED'];
+        slotPopover.innerHTML = `
+          <div class="sp-head"><span>🔤 文字屬性</span><button class="sp-opt" style="width:26px" onclick="closePopover()">✕</button></div>
+          <div class="sp-preview"><span style="color:${s.color};font-size:${Math.max(14, s.width * 3.2)}px;font-weight:900">範例文字 Aa</span></div>
+          <div class="sp-colors">${colors.map(c => `<button class="sp-swatch ${s.color.toLowerCase() === c.toLowerCase() ? 'active' : ''}" style="background:${c}" onclick="setSlotProp('color','${c}')"></button>`).join('')}<input type="color" value="${s.color}" oninput="setSlotProp('color',this.value)" style="width:25px;height:25px;border:none;background:transparent;cursor:pointer"/></div>
+          <div class="sp-grid">${[[4,'小'],[6,'中'],[9,'大']].map(([w, lb]) => `<button class="sp-opt ${s.width === w ? 'active' : ''}" onclick="setSlotProp('width',${w})">${lb}</button>`).join('')}</div>
+          ${reorderRow}`;
+        return;
+      }
+      if (s.tool === 'eraser') {
+        slotPopover.innerHTML = `<div class="sp-head"><span>橡皮擦</span><button class="sp-opt" style="width:26px" onclick="closePopover()">✕</button></div>
+          <div style="font-size:11.5px;color:#CBD5E1;line-height:1.45">滑過或點擊筆跡、文字、圖片、表格、坐標軸即可整筆擦除。</div>
+          ${reorderRow}
+          <button class="sp-danger" onclick="clearCurrentPage();closePopover()">🗑️ 清除本頁批註</button>`;
+        return;
+      }
+      const colors = ['#E11D48','#1D4ED8','#0F766E','#0F172A','#FACC15','#A855F7'];
+      const isShape = s.id === 'shape';
+      const isHl = s.id === 'hl';
+      const closed = ['circle','ellipse','polygon'].includes(s.tool);
+      slotPopover.innerHTML = `
+        <div class="sp-head"><span>${s.sub} 屬性</span><button class="sp-opt" style="width:26px" onclick="closePopover()">✕</button></div>
+        <div class="sp-preview"><svg viewBox="0 0 180 34"><line x1="14" y1="17" x2="166" y2="17" stroke="${s.color}" stroke-width="${Math.max(2, s.width)}" stroke-linecap="round" stroke-dasharray="${s.dashed ? '8,6' : ''}"/></svg></div>
+        ${isHl ? `<div class="sp-grid">${[['highlighter','🖍手繪'],['text-highlight','🖍̲吸光'],['text-underline','U̲底線']].map(([v, lb]) => `<button class="sp-opt ${s.tool === v ? 'active' : ''}" onclick="setSlotProp('tool','${v}')">${lb}</button>`).join('')}</div>` : ''}
+        ${isHl && s.tool === 'text-underline' ? `<div class="sp-grid cols-4">${[['solid','──實'],['dashed','┄┄虛'],['wavy','〰波'],['double','══雙']].map(([v, lb]) => `<button class="sp-opt ${(s.ulStyle || 'solid') === v ? 'active' : ''}" onclick="setSlotProp('ulStyle','${v}')">${lb}</button>`).join('')}</div>` : ''}
+        ${isShape ? `<div class="sp-grid cols-5">${['line','arrow','circle','ellipse','polygon'].map(v => `<button class="sp-opt ${s.tool === v ? 'active' : ''}" onclick="setSlotProp('tool','${v}')">${({line:'線',arrow:'箭',circle:'圓',ellipse:'橢',polygon:'多'})[v]}</button>`).join('')}</div>` : ''}
+        <div class="sp-colors">${colors.map(c => `<button class="sp-swatch ${s.color.toLowerCase() === c.toLowerCase() ? 'active' : ''}" style="background:${c}" onclick="setSlotProp('color','${c}')"></button>`).join('')}<input type="color" value="${s.color}" oninput="setSlotProp('color',this.value)" style="width:25px;height:25px;border:none;background:transparent;cursor:pointer"/></div>
+        <div class="sp-grid">${[3, 6, 11].map(w => `<button class="sp-opt ${s.width === w ? 'active' : ''}" onclick="setSlotProp('width',${w})">${w === 3 ? '細' : w === 6 ? '中' : '粗'}</button>`).join('')}</div>
+        <div class="sp-grid cols-2">
+          <button class="sp-opt ${s.dashed ? 'active' : ''}" onclick="setSlotProp('dashed',${!s.dashed})">┄ 虛線</button>
+          <button class="sp-opt ${s.filled ? 'active' : ''}" ${isShape && closed ? '' : 'disabled'} onclick="setSlotProp('filled',${!s.filled})">🎨 填色</button>
+        </div>
+        ${reorderRow}
+        ${s.isCustom ? `<button class="sp-danger" onclick="deleteCustomSlot('${s.id}')">🗑️ 刪除此自訂快捷</button>` : ''}`;
+    }
+    window.setSlotProp = (prop, val) => { const s = getSlot(popId); s[prop] = val; saveSlotList(); activateSlot(popId, false); renderExtDrawer(); renderPopover(); };
+    window.moveSlot = (idx, dir) => {
+      const ni = idx + dir; if (ni < 0 || ni >= slotList.length) return;
+      [slotList[idx], slotList[ni]] = [slotList[ni], slotList[idx]];
+      saveSlotList(); renderExtDrawer(); renderRadialWheel(); openPopover(slotList[ni].id);
+    };
+    window.deleteCustomSlot = (id) => {
+      slotList = slotList.filter(s => s.id !== id);
+      saveSlotList(); closePopover(); renderExtDrawer(); activateSlot(slotList[0].id, false); toast('已刪除自訂快捷');
+    };
+    window.closePopover = closePopover;
+    window.clearCurrentPage = () => { strokesByPage[curPageId()] = []; selIndices = []; redrawInk(); autoSave(); toast('已清除本頁批註'); };
+
+    // ========================================================================
+    // Virtual Ruler & Protractor
+    // ========================================================================
+    function drawRuler(ctx, r, W, H) {
+      if (!r.on) return;
+      const cx = r.x * W, cy = r.y * H, halfL = r.len / 2, halfH = r.h / 2;
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(r.angle);
+      ctx.fillStyle = 'rgba(248,250,252,0.86)'; ctx.strokeStyle = '#1E3A8A'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.roundRect(-halfL, -halfH, r.len, r.h, 8); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(37,99,235,0.14)';
+      ctx.fillRect(-halfL + 4, -halfH, r.len - 8, 7); ctx.fillRect(-halfL + 4, halfH - 7, r.len - 8, 7);
+      ctx.strokeStyle = '#334155'; ctx.fillStyle = '#0F172A'; ctx.font = '800 11px sans-serif'; ctx.textAlign = 'center';
+      for (let x = -halfL + 20, cm = 0; x <= halfL - 20; x += 10, cm++) {
+        const maj = cm % 5 === 0, tl = maj ? 13 : 7;
+        ctx.lineWidth = maj ? 1.8 : 1;
+        ctx.beginPath(); ctx.moveTo(x, -halfH); ctx.lineTo(x, -halfH + tl); ctx.moveTo(x, halfH); ctx.lineTo(x, halfH - tl); ctx.stroke();
+        if (maj && cm > 0 && x < halfL - 30) ctx.fillText(String(cm / 5), x, -halfH + 23);
+      }
+      let deg = ((r.angle * 180 / Math.PI) % 360 + 360) % 360; if (deg > 180) deg -= 360;
+      ctx.fillStyle = 'rgba(15,23,42,0.9)'; ctx.beginPath(); ctx.roundRect(-32, -11, 64, 22, 11); ctx.fill();
+      ctx.fillStyle = '#FACC15'; ctx.font = '900 12px sans-serif'; ctx.textBaseline = 'middle'; ctx.fillText(deg.toFixed(1) + '°', 0, 1);
+      ctx.beginPath(); ctx.arc(halfL - 20, 0, 11, 0, Math.PI * 2); ctx.fillStyle = '#2563EB'; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = '900 13px sans-serif'; ctx.fillText('↻', halfL - 20, 1);
+      ctx.restore();
+    }
+    function drawProtractor(ctx, p, W, H) {
+      if (!p.on) return;
+      const cx = p.x * W, cy = p.y * H, R = p.r;
+      ctx.save(); ctx.translate(cx, cy); ctx.rotate(p.angle);
+      ctx.beginPath(); ctx.arc(0, 0, R, Math.PI, 0, false); ctx.closePath();
+      ctx.fillStyle = 'rgba(240,253,250,0.82)'; ctx.fill(); ctx.lineWidth = 2.2; ctx.strokeStyle = '#0F766E'; ctx.stroke();
+      ctx.strokeStyle = '#0F172A'; ctx.fillStyle = '#0F172A'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      for (let d = 0; d <= 180; d += 5) {
+        const rad = -d * Math.PI / 180, is10 = d % 10 === 0, is30 = d % 30 === 0, rIn = is10 ? R - 15 : R - 8;
+        ctx.lineWidth = is30 ? 2 : (is10 ? 1.3 : 0.9);
+        ctx.beginPath(); ctx.moveTo(R * Math.cos(rad), R * Math.sin(rad)); ctx.lineTo(rIn * Math.cos(rad), rIn * Math.sin(rad)); ctx.stroke();
+        if (is10 && d > 0 && d < 180) {
+          ctx.save(); ctx.translate((R - 26) * Math.cos(rad), (R - 26) * Math.sin(rad)); ctx.rotate(rad + Math.PI / 2);
+          ctx.font = is30 ? '900 10.5px sans-serif' : '700 9px sans-serif'; ctx.fillStyle = is30 ? '#0F766E' : '#334155';
+          ctx.fillText(String(d), 0, 0); ctx.restore();
+        }
+      }
+      ctx.beginPath(); ctx.arc(0, 0, 4.5, 0, Math.PI * 2); ctx.fillStyle = '#E11D48'; ctx.fill();
+      ctx.beginPath(); ctx.arc(R - 18, -14, 11, 0, Math.PI * 2); ctx.fillStyle = '#0F766E'; ctx.fill();
+      ctx.lineWidth = 2; ctx.strokeStyle = '#fff'; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = '900 13px sans-serif'; ctx.fillText('↻', R - 18, -13);
+      ctx.restore();
+    }
+    function hitTestGeo(px, py, W, H, curTool) {
+      const p = geo.protractor;
+      if (p.on) {
+        const cx = p.x * W, cy = p.y * H, dx = px - cx, dy = py - cy;
+        const c = Math.cos(-p.angle), s = Math.sin(-p.angle), lx = dx * c - dy * s, ly = dx * s + dy * c;
+        if (Math.hypot(lx - (p.r - 18), ly + 14) <= 16) return { kind: 'protractor', mode: 'rotate', startAng: Math.atan2(dy, dx), baseAng: p.angle };
+        const d = Math.hypot(lx, ly), nearArc = (curTool === 'pen' || curTool === 'highlighter') && ly <= 6 && Math.abs(d - p.r) <= 15;
+        if (!nearArc && ly <= 8 && d <= p.r - 4) return { kind: 'protractor', mode: 'move', offX: dx / W, offY: dy / H };
+      }
+      const r = geo.ruler;
+      if (r.on) {
+        const cx = r.x * W, cy = r.y * H, dx = px - cx, dy = py - cy;
+        const c = Math.cos(-r.angle), s = Math.sin(-r.angle), lx = dx * c - dy * s, ly = dx * s + dy * c;
+        const halfL = r.len / 2, halfH = r.h / 2;
+        if (Math.hypot(lx - (halfL - 20), ly) <= 16) return { kind: 'ruler', mode: 'rotate', startAng: Math.atan2(dy, dx), baseAng: r.angle };
+        const nearEdge = (curTool === 'pen' || curTool === 'highlighter') && Math.abs(lx) <= halfL + 12 && (Math.abs(ly - halfH) <= 14 || Math.abs(ly + halfH) <= 14);
+        if (!nearEdge && Math.abs(lx) <= halfL && Math.abs(ly) <= halfH) return { kind: 'ruler', mode: 'move', offX: dx / W, offY: dy / H };
+      }
+      return null;
+    }
+    function snapToGeo(px, py, W, H, lock) {
+      const r = geo.ruler;
+      if (r.on && (!lock || lock.kind === 'ruler')) {
+        const cx = r.x * W, cy = r.y * H, dx = px - cx, dy = py - cy;
+        const c = Math.cos(-r.angle), s = Math.sin(-r.angle), lx = dx * c - dy * s, ly = dx * s + dy * c;
+        const halfL = r.len / 2, halfH = r.h / 2;
+        const side = lock ? lock.side : (Math.abs(ly + halfH) <= 16 ? -1 : (Math.abs(ly - halfH) <= 16 ? 1 : 0));
+        if (side !== 0 && (lock || Math.abs(lx) <= halfL + 16)) {
+          const clx = Math.max(-halfL, Math.min(halfL, lx)), tly = side * halfH;
+          const wc = Math.cos(r.angle), ws = Math.sin(r.angle);
+          return { pt: { x: (cx + clx * wc - tly * ws) / W, y: (cy + clx * ws + tly * wc) / H }, lock: { kind: 'ruler', side } };
+        }
+      }
+      const p = geo.protractor;
+      if (p.on && (!lock || lock.kind === 'protractor')) {
+        const cx = p.x * W, cy = p.y * H, dx = px - cx, dy = py - cy;
+        const c = Math.cos(-p.angle), s = Math.sin(-p.angle), lx = dx * c - dy * s, ly = dx * s + dy * c;
+        if (lock || (ly <= 8 && Math.abs(Math.hypot(lx, ly) - p.r) <= 16)) {
+          const a = Math.atan2(Math.min(0, ly), lx), tx = p.r * Math.cos(a), ty = p.r * Math.sin(a);
+          const wc = Math.cos(p.angle), ws = Math.sin(p.angle);
+          return { pt: { x: (cx + tx * wc - ty * ws) / W, y: (cy + tx * ws + ty * wc) / H }, lock: { kind: 'protractor' } };
+        }
+      }
+      return null;
+    }
+
+    // ========================================================================
+    // Selection, Group Resize (#4), Copy/Paste (#4), Lasso & Hit-Testing
+    // ========================================================================
+    function pointInPoly(px, py, pts, W, H) {
+      let inside = false;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const xi = pts[i].x * W, yi = pts[i].y * H, xj = pts[j].x * W, yj = pts[j].y * H;
+        if (((yi > py) !== (yj > py)) && (px < (xj - xi) * (py - yi) / (yj - yi + 1e-9) + xi)) inside = !inside;
+      }
+      return inside;
+    }
+
+    function getStrokeBox(st, W, H) {
+      if (['image', 'table', 'coord'].includes(st.tool)) {
+        return { minX: st.x * W, minY: st.y * H, maxX: (st.x + st.w) * W, maxY: (st.y + st.h) * H };
+      }
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      if (st.rects && st.rects.length) {
+        st.rects.forEach(r => {
+          minX = Math.min(minX, r.x * W); minY = Math.min(minY, r.y * H);
+          maxX = Math.max(maxX, (r.x + r.w) * W); maxY = Math.max(maxY, (r.y + r.h) * H);
+        });
+        return { minX, minY, maxX, maxY };
+      }
+      if (st.tool === 'text' && st.points && st.points.length) {
+        const fs = st.fontSize || Math.max(18, st.width * 4.5), x = st.points[0].x * W, y = st.points[0].y * H;
+        return { minX: x, minY: y, maxX: x + Math.max(40, (st.text || '').length * fs * 0.85), maxY: y + fs + 4 };
+      }
+      if (st.tool === 'circle' && st.points.length >= 2) {
+        const cx = st.points[0].x * W, cy = st.points[0].y * H, r = Math.hypot(st.points[1].x * W - cx, st.points[1].y * H - cy);
+        return { minX: cx - r, minY: cy - r, maxX: cx + r, maxY: cy + r };
+      }
+      (st.points || []).forEach(p => { minX = Math.min(minX, p.x * W); minY = Math.min(minY, p.y * H); maxX = Math.max(maxX, p.x * W); maxY = Math.max(maxY, p.y * H); });
+      return { minX, minY, maxX, maxY };
+    }
+
+    function getGroupBox(list, indices, W, H) {
+      let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      indices.forEach(i => { if (!list[i]) return; const b = getStrokeBox(list[i], W, H); minX = Math.min(minX, b.minX); minY = Math.min(minY, b.minY); maxX = Math.max(maxX, b.maxX); maxY = Math.max(maxY, b.maxY); });
+      return { minX, minY, maxX, maxY };
+    }
+
+    function getResizeCorners(b) {
+      return [
+        { id: 'nw', x: b.minX - 7, y: b.minY - 7, ax: b.maxX + 7, ay: b.maxY + 7 },
+        { id: 'ne', x: b.maxX + 7, y: b.minY - 7, ax: b.minX - 7, ay: b.maxY + 7 },
+        { id: 'se', x: b.maxX + 7, y: b.maxY + 7, ax: b.minX - 7, ay: b.minY - 7 },
+        { id: 'sw', x: b.minX - 7, y: b.maxY + 7, ax: b.maxX + 7, ay: b.minY - 7 }
+      ];
+    }
+
+    function drawSelectionBox(ctx, list, indices, W, H) {
+      const b = getGroupBox(list, indices, W, H);
+      if (b.minX === Infinity) return;
+      ctx.save(); ctx.setLineDash([6, 4]); ctx.strokeStyle = '#2563EB'; ctx.lineWidth = 2;
+      ctx.strokeRect(b.minX - 7, b.minY - 7, (b.maxX - b.minX) + 14, (b.maxY - b.minY) + 14);
+      if (indices.length > 1) {
+        ctx.fillStyle = 'rgba(37,99,235,0.08)';
+        ctx.fillRect(b.minX - 7, b.minY - 7, (b.maxX - b.minX) + 14, (b.maxY - b.minY) + 14);
+      }
+      // 4 Corner Resize Handles (#4)
+      ctx.setLineDash([]);
+      getResizeCorners(b).forEach(c => {
+        ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#2563EB'; ctx.lineWidth = 2.2;
+        ctx.fillRect(c.x - 5.5, c.y - 5.5, 11, 11);
+        ctx.strokeRect(c.x - 5.5, c.y - 5.5, 11, 11);
+      });
+      // Vertex handles for single geometric shape
+      if (indices.length === 1 && list[indices[0]] && ['line', 'arrow', 'circle', 'ellipse', 'polygon'].includes(list[indices[0]].tool)) {
+        list[indices[0]].points.forEach(p => {
+          ctx.beginPath(); ctx.arc(p.x * W, p.y * H, 6, 0, Math.PI * 2);
+          ctx.fillStyle = '#FEF08A'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = '#D97706'; ctx.stroke();
+        });
+      }
+      ctx.restore();
+    }
+
+    function drawLasso(ctx, pts, W, H) {
+      ctx.save(); ctx.beginPath(); ctx.moveTo(pts[0].x * W, pts[0].y * H);
+      for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x * W, pts[i].y * H);
+      ctx.closePath(); ctx.fillStyle = 'rgba(124,58,237,0.14)'; ctx.fill();
+      ctx.setLineDash([6, 4]); ctx.strokeStyle = '#7C3AED'; ctx.lineWidth = 2; ctx.stroke(); ctx.restore();
+    }
+
+    function copySelectedStrokes() {
+      const list = getPageStrokes();
+      if (!selIndices.length) return;
+      clipboardStrokes = selIndices.map(i => list[i]).filter(Boolean).map(st => JSON.parse(JSON.stringify(st)));
+      document.getElementById('btnPasteObj').disabled = clipboardStrokes.length === 0;
+      toast(`📋 已複製 ${clipboardStrokes.length} 個批註物件`);
+    }
+    function pasteCopiedStrokes() {
+      if (!pdfDoc || !clipboardStrokes.length) return toast('剪貼簿尚無已複製的批註');
+      const list = getPageStrokes();
+      const newIdx = [];
+      clipboardStrokes.forEach(raw => {
+        const st = JSON.parse(JSON.stringify(raw));
+        const dx = 0.025, dy = 0.025;
+        if (['image', 'table', 'coord'].includes(st.tool)) { st.x += dx; st.y += dy; }
+        if (st.rects) st.rects.forEach(r => { r.x += dx; r.y += dy; });
+        if (st.points) st.points.forEach(p => { p.x += dx; p.y += dy; });
+        list.push(st);
+        newIdx.push(list.length - 1);
+      });
+      setTool('select');
+      selIndices = newIdx;
+      redrawInk(); autoSave();
+      toast(`📋 已貼上 ${newIdx.length} 個批註物件`);
+    }
+    function deleteSelectedStrokes() {
+      if (!selIndices.length) return;
+      const targetPid = curPageId();
+      const targetArr = getPageStrokes(targetPid);
+      const removedPairs = [...selIndices].sort((a, b) => b - a).map(i => ({ idx: i, item: targetArr[i] })).filter(p => p.item);
+      removedPairs.forEach(p => targetArr.splice(p.idx, 1));
+      const cnt = removedPairs.length; selIndices = []; redrawInk(); autoSave();
+      toast(`🗑️ 已刪除 ${cnt} 個選取物件`, {
+        label: '↩ 復原刪除',
+        onClick: () => {
+          [...removedPairs].reverse().forEach(p => targetArr.splice(p.idx, 0, p.item));
+          if (curPageId() === targetPid) redrawInk();
+          autoSave(); toast('已復原剛才刪除的物件');
+        }
+      });
+    }
+
+    document.getElementById('selCopyBtn').onclick = copySelectedStrokes;
+    document.getElementById('selDelBtn').onclick = deleteSelectedStrokes;
+    document.getElementById('btnPasteObj').onclick = pasteCopiedStrokes;
+
+    // ========================================================================
+    // #5 Screenshot Paste (Default on PDF) & Pin to Floating Overlay
+    // ========================================================================
+    function insertImageToPage(dataUrl) {
+      if (!pdfDoc) return toast('請先開啟 PDF 檔案');
+      const im = new Image();
+      im.onload = () => {
+        const W = pdfCanvas.width || 800, H = pdfCanvas.height || 1000;
+        const maxW = 0.36;
+        const ratio = (im.naturalHeight / Math.max(1, im.naturalWidth)) * (W / H);
+        const w = maxW, h = Math.min(0.45, maxW * ratio);
+        const st = { tool: 'image', dataUrl, x: 0.32, y: 0.25, w, h, points: [] };
+        const list = getPageStrokes();
+        list.push(st);
+        setTool('select');
+        selIndices = [list.length - 1];
+        redrawInk(); autoSave();
+        toast('🖼️ 已貼上截圖至 PDF（可縮放移動，或點 📌 釘選浮動）');
+      };
+      im.src = dataUrl;
+    }
+
+    function createPinnedOverlay(dataUrl, initW = 300, initH = 220) {
+      const box = document.createElement('div');
+      box.className = 'pinned-img';
+      box.style.width = initW + 'px'; box.style.height = initH + 'px';
+      box.style.left = Math.max(40, Math.min(window.innerWidth - initW - 40, 240)) + 'px';
+      box.style.top = '90px';
+      box.innerHTML = `
+        <div class="pinned-head">
+          <span>📌 釘選截圖（筆跡在下方）</span>
+          <div class="pinned-head-btns">
+            <button type="button" class="unpin-btn" title="取消釘選並貼回目前 PDF 頁">📍 貼回本頁</button>
+            <button type="button" class="close-btn" title="關閉">✕</button>
+          </div>
+        </div>
+        <div class="pinned-body"><img src="${dataUrl}" /><div class="pinned-resize"></div></div>`;
+      document.body.appendChild(box);
+
+      const head = box.querySelector('.pinned-head');
+      const resizer = box.querySelector('.pinned-resize');
+      box.querySelector('.close-btn').onclick = () => box.remove();
+      box.querySelector('.unpin-btn').onclick = () => { box.remove(); insertImageToPage(dataUrl); };
+
+      let drag = false, ox = 0, oy = 0;
+      head.onpointerdown = (e) => {
+        if (e.target.closest('button')) return;
+        drag = true; const r = box.getBoundingClientRect(); ox = e.clientX - r.left; oy = e.clientY - r.top;
+        head.setPointerCapture(e.pointerId);
+      };
+      head.onpointermove = (e) => {
+        if (!drag) return;
+        box.style.left = Math.max(6, Math.min(window.innerWidth - 60, e.clientX - ox)) + 'px';
+        box.style.top = Math.max(58, Math.min(window.innerHeight - 60, e.clientY - oy)) + 'px';
+      };
+      head.onpointerup = () => { drag = false; };
+
+      let rzg = false, sx = 0, sy = 0, sw = 0, sh = 0;
+      resizer.onpointerdown = (e) => {
+        e.stopPropagation(); rzg = true; sx = e.clientX; sy = e.clientY;
+        sw = box.offsetWidth; sh = box.offsetHeight; resizer.setPointerCapture(e.pointerId);
+      };
+      resizer.onpointermove = (e) => {
+        if (!rzg) return;
+        box.style.width = Math.max(150, sw + (e.clientX - sx)) + 'px';
+        box.style.height = Math.max(100, sh + (e.clientY - sy)) + 'px';
+      };
+      resizer.onpointerup = () => { rzg = false; };
+    }
+
+    selPinBtn.onclick = () => {
+      const list = getPageStrokes();
+      if (selIndices.length !== 1 || !list[selIndices[0]] || list[selIndices[0]].tool !== 'image') return;
+      const st = list.splice(selIndices[0], 1)[0];
+      const W = pdfCanvas.width || 800, H = pdfCanvas.height || 1000;
+      selIndices = []; redrawInk(); autoSave();
+      createPinnedOverlay(st.dataUrl, Math.max(180, Math.round(st.w * W)), Math.max(120, Math.round(st.h * H + 28)));
+      toast('📌 已釘選浮動（畫面捲動固定不動，批註會畫在下方）');
+    };
+
+    window.addEventListener('paste', (e) => {
+      if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      const items = e.clipboardData && e.clipboardData.items;
+      if (items) {
+        for (const it of items) {
+          if (it.type && it.type.startsWith('image/')) {
+            e.preventDefault();
+            const f = it.getAsFile();
+            const rd = new FileReader();
+            rd.onload = () => insertImageToPage(rd.result);
+            rd.readAsDataURL(f);
+            return;
+          }
+        }
+      }
+      if (clipboardStrokes.length && pdfDoc) {
+        e.preventDefault();
+        pasteCopiedStrokes();
+      }
+    });
+
+    document.getElementById('imgInput').onchange = (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => { insertImageToPage(rd.result); document.getElementById('insertMenu').classList.remove('open'); };
+      rd.readAsDataURL(f);
+      e.target.value = '';
+    };
+
+    // ========================================================================
+    // Ink-to-Shape & Text Markup (#1 + #11)
+    // ========================================================================
+    function rdp(pts, eps) {
+      if (pts.length <= 2) return pts;
+      let maxD = 0, idx = 0; const a = pts[0], b = pts[pts.length - 1];
+      for (let i = 1; i < pts.length - 1; i++) { const d = distToSeg(pts[i].x, pts[i].y, a.x, a.y, b.x, b.y); if (d > maxD) { maxD = d; idx = i; } }
+      return maxD > eps ? rdp(pts.slice(0, idx + 1), eps).slice(0, -1).concat(rdp(pts.slice(idx), eps)) : [a, b];
+    }
+    function recognizeShape(st, W, H, isFilled = false) {
+      if (!st || st.tool !== 'pen' || !st.points || st.points.length < 8) return null;
+      const abs = st.points.map(p => ({ x: p.x * W, y: p.y * H }));
+      let len = 0, minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+      for (let i = 0; i < abs.length; i++) {
+        minX = Math.min(minX, abs[i].x); maxX = Math.max(maxX, abs[i].x);
+        minY = Math.min(minY, abs[i].y); maxY = Math.max(maxY, abs[i].y);
+        if (i > 0) len += Math.hypot(abs[i].x - abs[i - 1].x, abs[i].y - abs[i - 1].y);
+      }
+      const diag = Math.hypot(maxX - minX, maxY - minY);
+      if (len < 45 || diag < 24) return null;
+      const first = abs[0], last = abs[abs.length - 1], endD = Math.hypot(last.x - first.x, last.y - first.y);
+      if (endD / len > 0.88) {
+        let dev = 0; for (const p of abs) dev = Math.max(dev, distToSeg(p.x, p.y, first.x, first.y, last.x, last.y));
+        if (dev < Math.max(16, endD * 0.08)) return { label: '直線', stroke: { ...st, tool: 'line', points: [st.points[0], st.points[st.points.length - 1]], snapped: true } };
+      }
+      if (endD < Math.max(48, diag * 0.3)) {
+        const cx = (minX + maxX) / 2, cy = (minY + maxY) / 2, rx = Math.max(8, (maxX - minX) / 2), ry = Math.max(8, (maxY - minY) / 2);
+        let err = 0; for (const p of abs) err += Math.abs(Math.sqrt(((p.x - cx) / rx) ** 2 + ((p.y - cy) / ry) ** 2) - 1);
+        if (err / abs.length < 0.22) {
+          if (Math.min(rx, ry) / Math.max(rx, ry) > 0.8) {
+            const r = (rx + ry) / 2;
+            return { label: '圓形', stroke: { ...st, tool: 'circle', filled: isFilled, points: [{ x: cx / W, y: cy / H }, { x: (cx + r) / W, y: cy / H }], snapped: true } };
+          }
+          return { label: '橢圓形', stroke: { ...st, tool: 'ellipse', filled: isFilled, points: [{ x: minX / W, y: minY / H }, { x: maxX / W, y: maxY / H }], snapped: true } };
+        }
+        const simp = rdp(abs, Math.max(12, diag * 0.085));
+        if (simp.length >= 2 && Math.hypot(simp[0].x - simp[simp.length - 1].x, simp[0].y - simp[simp.length - 1].y) < Math.max(24, diag * 0.18)) simp.pop();
+        if (simp.length >= 3 && simp.length <= 5) {
+          return { label: ({ 3: '三角形', 4: '四邊形', 5: '五邊形' })[simp.length], stroke: { ...st, tool: 'polygon', closed: true, filled: isFilled, points: simp.map(p => ({ x: p.x / W, y: p.y / H })), snapped: true } };
+        }
+      }
+      return null;
+    }
+
+    document.addEventListener('pointerup', () => {
+      if (!annotOn || panMode || spacePan || !isTextMarkup(tool)) return;
+      const sel = window.getSelection();
+      if (!sel || sel.isCollapsed || sel.rangeCount === 0) return;
+      const range = sel.getRangeAt(0);
+      if (!textLayerEl.contains(range.commonAncestorContainer)) return;
+      const shellRect = pageShell.getBoundingClientRect(), W = Math.max(1, shellRect.width), H = Math.max(1, shellRect.height);
+      const raw = Array.from(range.getClientRects()).filter(r => r.width >= 3 && r.height >= 4);
+      if (!raw.length) return;
+      const merged = [];
+      raw.forEach(r => {
+        const x = r.left - shellRect.left, y = r.top - shellRect.top, w = r.width, h = r.height;
+        const prev = merged[merged.length - 1];
+        if (prev && Math.abs(prev.y - y) < Math.min(prev.h, h) * 0.55 && x <= prev.x + prev.w + 8) {
+          const right = Math.max(prev.x + prev.w, x + w), bottom = Math.max(prev.y + prev.h, y + h);
+          prev.x = Math.min(prev.x, x); prev.y = Math.min(prev.y, y); prev.w = right - prev.x; prev.h = bottom - prev.y;
+        } else merged.push({ x, y, w, h });
+      });
+      getPageStrokes().push({ tool, color, width, dashed, ulStyle, rects: merged.map(r => ({ x: r.x / W, y: r.y / H, w: r.w / W, h: r.h / H })), points: [] });
+      redoByPage[curPageId()] = [];
+      sel.removeAllRanges();
+      redrawInk(); autoSave();
+    });
+
+    // ========================================================================
+    // Canvas Pointer Events
+    // ========================================================================
+    inkCanvas.addEventListener('wheel', (e) => {
+      if (!annotOn || panMode || spacePan) return;
+      const r = inkCanvas.getBoundingClientRect();
+      const hit = hitTestGeo(e.clientX - r.left, e.clientY - r.top, r.width, r.height, 'select');
+      if (!hit) return;
+      e.preventDefault();
+      geo[hit.kind].angle += (e.deltaY > 0 ? 1 : -1) * (e.shiftKey ? Math.PI / 12 : Math.PI / 90);
+      redrawInk();
+    }, { passive: false });
+
+    inkCanvas.addEventListener('dblclick', (e) => {
+      if (!annotOn || panMode || spacePan) return;
+      if (tool === 'polygon' && poly && poly.points.length >= 3) {
+        if (poly.points.length > 3) poly.points.pop();
+        poly.closed = true; delete poly.hover; getPageStrokes().push(poly); poly = null; redrawInk(); autoSave();
+        return;
+      }
+      if (tool === 'select') {
+        const r = inkCanvas.getBoundingClientRect(), W = r.width, H = r.height;
+        const px = e.clientX - r.left, py = e.clientY - r.top;
+        const list = getPageStrokes();
+        for (let i = list.length - 1; i >= 0; i--) {
+          if (list[i].tool === 'text' && hitTestStroke(list[i], px, py, W, H, 16)) {
+            const st = list[i];
+            const inp = document.createElement('input');
+            inp.className = 'ink-text-editor'; inp.value = st.text || '';
+            inp.style.left = Math.min(st.points[0].x * W, W - 160) + 'px';
+            inp.style.top = Math.min(st.points[0].y * H, H - 40) + 'px';
+            inp.style.color = st.color;
+            pageShell.appendChild(inp); setTimeout(() => { inp.focus(); inp.select(); }, 10);
+            let done = false;
+            const commit = (ok) => {
+              if (done) return; done = true;
+              const v = inp.value.trim(); inp.remove();
+              if (ok && v) { st.text = v; redrawInk(); autoSave(); }
+            };
+            inp.onkeydown = (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') commit(true); if (ev.key === 'Escape') commit(false); };
+            inp.onblur = () => commit(true);
+            return;
+          }
+        }
+      }
+    });
+
+    inkCanvas.addEventListener('pointerdown', (e) => {
+      if (wheelOpen) setWheelOpen(false);
+      if (popId) closePopover();
+      if (!annotOn || panMode || spacePan || tool === 'cursor' || e.button === 2) return;
+      const r = inkCanvas.getBoundingClientRect(), W = r.width, H = r.height;
+      const px = e.clientX - r.left, py = e.clientY - r.top, nx = px / W, ny = py / H;
+
+      const gh = hitTestGeo(px, py, W, H, tool);
+      if (gh) { inkCanvas.setPointerCapture(e.pointerId); geo.activeDrag = gh; drawing = true; return; }
+
+      if (tool === 'text') {
+        const inp = document.createElement('input');
+        inp.className = 'ink-text-editor'; inp.placeholder = '輸入文字後按 Enter';
+        inp.style.left = Math.min(px, W - 160) + 'px'; inp.style.top = Math.min(py, H - 40) + 'px'; inp.style.color = color;
+        pageShell.appendChild(inp); setTimeout(() => inp.focus(), 10);
+        let done = false;
+        const commit = (ok) => {
+          if (done) return; done = true;
+          const v = inp.value.trim(); inp.remove();
+          if (ok && v) { getPageStrokes().push({ tool: 'text', color, width, fontSize: Math.max(18, width * 4.5), text: v, points: [{ x: nx, y: ny }] }); redrawInk(); autoSave(); }
+        };
+        inp.onkeydown = (ev) => { ev.stopPropagation(); if (ev.key === 'Enter') commit(true); if (ev.key === 'Escape') commit(false); };
+        inp.onblur = () => commit(true);
+        return;
+      }
+      if (tool === 'polygon') {
+        if (!poly) poly = { tool: 'polygon', color, width, dashed, filled, closed: false, points: [{ x: nx, y: ny }], hover: { x: nx, y: ny } };
+        else {
+          const p0 = poly.points[0];
+          if (poly.points.length >= 3 && Math.hypot(px - p0.x * W, py - p0.y * H) <= 16) {
+            poly.closed = true; delete poly.hover; getPageStrokes().push(poly); poly = null; redrawInk(); autoSave(); return;
+          }
+          poly.points.push(snapShift(poly.points[poly.points.length - 1], px, py, W, H, e.shiftKey));
+        }
+        redrawInk(); return;
+      }
+      if (tool === 'select') {
+        inkCanvas.setPointerCapture(e.pointerId);
+        const list = getPageStrokes();
+        // 1. Check 4-corner group resize handles (#4)
+        if (selIndices.length > 0) {
+          const b = getGroupBox(list, selIndices, W, H);
+          for (const c of getResizeCorners(b)) {
+            if (Math.hypot(px - c.x, py - c.y) <= 11) {
+              dragMode = 'resize';
+              resizeOrigin = {
+                ax: c.ax, ay: c.ay,
+                origDx: Math.max(12, Math.abs(c.x - c.ax)),
+                origDy: Math.max(12, Math.abs(c.y - c.ay)),
+                snapshots: selIndices.map(i => ({ idx: i, st: JSON.parse(JSON.stringify(list[i])) }))
+              };
+              drawing = true; return;
+            }
+          }
+        }
+        // 2. Check vertex handles for single shape
+        if (selIndices.length === 1 && list[selIndices[0]] && ['line','arrow','circle','ellipse','polygon'].includes(list[selIndices[0]].tool)) {
+          const pts = list[selIndices[0]].points;
+          for (let h = 0; h < pts.length; h++) {
+            if (Math.hypot(px - pts[h].x * W, py - pts[h].y * H) <= 13) {
+              dragMode = 'handle'; dragHandle = h; dragLast = { x: nx, y: ny }; drawing = true; return;
+            }
+          }
+        }
+        // 3. Move group if clicking inside group box
+        if (selIndices.length > 1) {
+          const b = getGroupBox(list, selIndices, W, H);
+          if (px >= b.minX - 8 && px <= b.maxX + 8 && py >= b.minY - 8 && py <= b.maxY + 8) {
+            dragMode = 'move'; dragLast = { x: nx, y: ny }; drawing = true; return;
+          }
+        }
+        // 4. Single hit or start Lasso
+        let found = -1;
+        for (let i = list.length - 1; i >= 0; i--) { if (hitTestStroke(list[i], px, py, W, H, 16)) { found = i; break; } }
+        if (found >= 0) { selIndices = [found]; dragMode = 'move'; dragLast = { x: nx, y: ny }; drawing = true; }
+        else { selIndices = []; lassoPts = [{ x: nx, y: ny }]; dragMode = 'lasso'; drawing = true; }
+        redrawInk(); return;
+      }
+
+      inkCanvas.setPointerCapture(e.pointerId);
+      drawing = true;
+      document.body.classList.add('is-drawing');
+      if (tool === 'laser') { laser.push({ x: px, y: py, t: performance.now() }); redrawInk(); return; }
+      if (tool === 'eraser') { eraseAt(px, py); return; }
+      const twoPt = ['line','arrow','circle','ellipse'].includes(tool);
+      let startPt = { x: nx, y: ny }; snapLock = null;
+      if (tool === 'pen' || tool === 'highlighter') {
+        const sn = snapToGeo(px, py, W, H, null);
+        if (sn) { startPt = sn.pt; snapLock = sn.lock; }
+      }
+      curStroke = { tool, color, width, dashed, filled, points: twoPt ? [startPt, { ...startPt }] : [startPt] };
+      redrawInk();
+    });
+
+    inkCanvas.addEventListener('pointermove', (e) => {
+      const r = inkCanvas.getBoundingClientRect(), W = r.width, H = r.height;
+      const px = e.clientX - r.left, py = e.clientY - r.top, nx = px / W, ny = py / H;
+      if (geo.activeDrag) {
+        const d = geo.activeDrag, obj = geo[d.kind];
+        if (d.mode === 'move') { obj.x = Math.max(0.05, Math.min(0.95, nx - d.offX)); obj.y = Math.max(0.05, Math.min(0.95, ny - d.offY)); }
+        else { let a = d.baseAng + (Math.atan2(py - obj.y * H, px - obj.x * W) - d.startAng); if (e.shiftKey) a = Math.round(a / (Math.PI / 12)) * (Math.PI / 12); obj.angle = a; }
+        redrawInk(); return;
+      }
+      if (tool === 'polygon' && poly) { poly.hover = snapShift(poly.points[poly.points.length - 1], px, py, W, H, e.shiftKey); redrawInk(); return; }
+      if (!drawing || !annotOn || panMode || spacePan) return;
+      if (tool === 'select') {
+        const list = getPageStrokes();
+        if (dragMode === 'lasso' && lassoPts) { lassoPts.push({ x: nx, y: ny }); redrawInk(); return; }
+        if (dragMode === 'resize' && resizeOrigin) {
+          const sx = Math.max(0.15, Math.abs(px - resizeOrigin.ax) / resizeOrigin.origDx);
+          const sy = Math.max(0.15, Math.abs(py - resizeOrigin.ay) / resizeOrigin.origDy);
+          const u = e.shiftKey ? (sx + sy) / 2 : null;
+          const fx = u ?? sx, fy = u ?? sy;
+          const axN = resizeOrigin.ax / W, ayN = resizeOrigin.ay / H;
+          resizeOrigin.snapshots.forEach(({ idx, st }) => {
+            const copy = JSON.parse(JSON.stringify(st));
+            if (['image', 'table', 'coord'].includes(copy.tool)) {
+              copy.x = axN + (copy.x - axN) * fx;
+              copy.y = ayN + (copy.y - ayN) * fy;
+              copy.w = Math.max(0.03, copy.w * fx);
+              copy.h = Math.max(0.03, copy.h * fy);
+            }
+            if (copy.rects) {
+              copy.rects.forEach(rc => {
+                rc.x = axN + (rc.x - axN) * fx; rc.y = ayN + (rc.y - ayN) * fy;
+                rc.w *= fx; rc.h *= fy;
+              });
+            }
+            if (copy.points) {
+              copy.points.forEach(p => { p.x = axN + (p.x - axN) * fx; p.y = ayN + (p.y - ayN) * fy; });
+            }
+            if (copy.tool === 'text' && copy.fontSize) copy.fontSize = Math.max(10, copy.fontSize * ((fx + fy) / 2));
+            list[idx] = copy;
+          });
+          redrawInk(); return;
+        }
+        if (!selIndices.length || !dragLast) return;
+        const dx = nx - dragLast.x, dy = ny - dragLast.y; dragLast = { x: nx, y: ny };
+        if (dragMode === 'handle' && selIndices.length === 1) {
+          const st = list[selIndices[0]];
+          if (st && st.points[dragHandle]) {
+            let pt = { x: nx, y: ny };
+            if (e.shiftKey && ['line','arrow','polygon'].includes(st.tool) && st.points.length >= 2) {
+              const aIdx = st.tool === 'polygon' ? (dragHandle - 1 + st.points.length) % st.points.length : (dragHandle === 0 ? 1 : 0);
+              pt = snapShift(st.points[aIdx], px, py, W, H, true);
+            }
+            st.points[dragHandle] = pt;
+          }
+        } else if (dragMode === 'move') {
+          selIndices.forEach(i => {
+            const st = list[i]; if (!st) return;
+            if (['image', 'table', 'coord'].includes(st.tool)) { st.x += dx; st.y += dy; }
+            if (st.rects) st.rects.forEach(rc => { rc.x += dx; rc.y += dy; });
+            if (st.points) st.points.forEach(p => { p.x += dx; p.y += dy; });
+          });
+        }
+        redrawInk(); return;
+      }
+      if (tool === 'laser') { laser.push({ x: px, y: py, t: performance.now() }); redrawInk(); return; }
+      if (tool === 'eraser') { eraseAt(px, py); return; }
+      if (!curStroke) return;
+      if (tool === 'line' || tool === 'arrow') curStroke.points[1] = snapShift(curStroke.points[0], px, py, W, H, e.shiftKey);
+      else if (tool === 'circle' || tool === 'ellipse') curStroke.points[1] = { x: nx, y: ny };
+      else if (!curStroke.snapped) {
+        let nextPt = { x: nx, y: ny };
+        if (snapLock) { const sn = snapToGeo(px, py, W, H, snapLock); if (sn) nextPt = sn.pt; }
+        curStroke.points.push(nextPt);
+        if (tool === 'pen') {
+          if (!inkAnchor || Math.hypot(px - inkAnchor.x, py - inkAnchor.y) > 7) {
+            inkAnchor = { x: px, y: py }; clearTimeout(inkTimer);
+            inkTimer = setTimeout(() => {
+              if (!drawing || !curStroke || curStroke.snapped) return;
+              const rec = recognizeShape(curStroke, W, H, filled);
+              if (rec) { curStroke = rec.stroke; redrawInk(); toast('✨ 已自動校正為' + rec.label); }
+            }, 500);
+          }
+        }
+      }
+      redrawInk();
+    });
+
+    function finishPointer() {
+      document.body.classList.remove('is-drawing');
+      clearTimeout(inkTimer); inkAnchor = null; snapLock = null;
+      if (geo.activeDrag) { geo.activeDrag = null; drawing = false; return; }
+      if (!drawing) return; drawing = false;
+      if (tool === 'select') {
+        if (dragMode === 'lasso' && lassoPts && lassoPts.length >= 3) {
+          const r = inkCanvas.getBoundingClientRect(), W = r.width, H = r.height, list = getPageStrokes();
+          selIndices = [];
+          list.forEach((st, i) => {
+            const b = getStrokeBox(st, W, H);
+            if (pointInPoly((b.minX + b.maxX) / 2, (b.minY + b.maxY) / 2, lassoPts, W, H)) selIndices.push(i);
+          });
+          lassoPts = null; redrawInk();
+          if (selIndices.length) toast(`已套索選取 ${selIndices.length} 個物件（可移動、四角縮放或複製刪除）`);
+        } else { autoSave(); }
+        dragMode = null; dragHandle = -1; dragLast = null; resizeOrigin = null; return;
+      }
+      if (curStroke) { getPageStrokes().push(curStroke); redoByPage[curPageId()] = []; curStroke = null; redrawInk(); autoSave(); }
+    }
+    inkCanvas.addEventListener('pointerup', finishPointer);
+    inkCanvas.addEventListener('pointercancel', finishPointer);
+
+    function distToSeg(px, py, x1, y1, x2, y2) {
+      const dx = x2 - x1, dy = y2 - y1, len2 = dx * dx + dy * dy;
+      if (len2 === 0) return Math.hypot(px - x1, py - y1);
+      const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2));
+      return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    }
+
+    function hitTestStroke(st, px, py, W, H, tol = 18) {
+      if (!st) return false;
+      if (['image', 'table', 'coord'].includes(st.tool)) {
+        return px >= st.x * W - 4 && px <= (st.x + st.w) * W + 4 && py >= st.y * H - 4 && py <= (st.y + st.h) * H + 4;
+      }
+      if ((st.tool === 'text-highlight' || st.tool === 'text-underline') && st.rects && st.rects.length) {
+        return st.rects.some(r => px >= r.x * W - 6 && px <= (r.x + r.w) * W + 6 && py >= r.y * H - 6 && py <= (r.y + r.h) * H + 8);
+      }
+      const pts = (st.points || []).map(p => ({ x: p.x * W, y: p.y * H }));
+      if (!pts.length) return false;
+      if (st.tool === 'text') {
+        const fs = st.fontSize || Math.max(18, st.width * 4.5), estW = Math.max(48, (st.text || '').length * fs * 0.85);
+        return px >= pts[0].x - 8 && px <= pts[0].x + estW + 8 && py >= pts[0].y - 8 && py <= pts[0].y + fs + 8;
+      }
+      if ((st.tool === 'line' || st.tool === 'arrow') && pts.length >= 2) return distToSeg(px, py, pts[0].x, pts[0].y, pts[1].x, pts[1].y) <= tol;
+      if (st.tool === 'circle' && pts.length >= 2) {
+        const cx = pts[0].x, cy = pts[0].y, r = Math.hypot(pts[1].x - cx, pts[1].y - cy), d = Math.hypot(px - cx, py - cy);
+        return Math.abs(d - r) <= tol || (st.filled && d <= r);
+      }
+      if (st.tool === 'ellipse' && pts.length >= 2) {
+        const cx = (pts[0].x + pts[1].x) / 2, cy = (pts[0].y + pts[1].y) / 2;
+        const rx = Math.max(1, Math.abs(pts[1].x - pts[0].x) / 2), ry = Math.max(1, Math.abs(pts[1].y - pts[0].y) / 2);
+        const norm = ((px - cx) / rx) ** 2 + ((py - cy) / ry) ** 2;
+        return Math.abs(Math.sqrt(norm) - 1) * Math.min(rx, ry) <= tol || (st.filled && norm <= 1);
+      }
+      if (st.tool === 'polygon' && pts.length >= 2) {
+        const limit = st.closed ? pts.length : pts.length - 1;
+        for (let i = 0; i < limit; i++) {
+          const a = pts[i], b = pts[(i + 1) % pts.length];
+          if (distToSeg(px, py, a.x, a.y, b.x, b.y) <= tol) return true;
+        }
+        return false;
+      }
+      for (let i = 0; i < pts.length; i++) {
+        if (Math.hypot(pts[i].x - px, pts[i].y - py) <= tol) return true;
+        if (i > 0 && distToSeg(px, py, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y) <= tol) return true;
+      }
+      return false;
+    }
+
+    function eraseAt(px, py) {
+      const W = inkCanvas.clientWidth || pdfCanvas.width || 1, H = inkCanvas.clientHeight || pdfCanvas.height || 1;
+      const list = getPageStrokes();
+      let removed = false;
+      for (let i = list.length - 1; i >= 0; i--) {
+        if (hitTestStroke(list[i], px, py, W, H, Math.max(14, (list[i].width || 4) + 10))) {
+          list.splice(i, 1); removed = true;
+        }
+      }
+      if (removed) { selIndices = []; redrawInk(); autoSave(); }
+    }
+
+    // ========================================================================
+    // #10 Insert Blank Table & Coordinate System
+    // ========================================================================
+    const insertMenu = document.getElementById('insertMenu');
+    document.getElementById('btnInsertMenu').onclick = (e) => {
+      e.stopPropagation();
+      document.getElementById('saveMenu').classList.remove('open');
+      insertMenu.classList.toggle('open');
+    };
+    document.getElementById('tabInsTable').onclick = (e) => {
+      e.target.classList.add('active'); document.getElementById('tabInsCoord').classList.remove('active');
+      document.getElementById('insTablePane').style.display = 'flex';
+      document.getElementById('insCoordPane').style.display = 'none';
+    };
+    document.getElementById('tabInsCoord').onclick = (e) => {
+      e.target.classList.add('active'); document.getElementById('tabInsTable').classList.remove('active');
+      document.getElementById('insTablePane').style.display = 'none';
+      document.getElementById('insCoordPane').style.display = 'flex';
+    };
+    document.getElementById('btnDoInsertTable').onclick = () => {
+      const rows = Math.max(1, Math.min(15, parseInt(document.getElementById('insRows').value, 10) || 3));
+      const cols = Math.max(1, Math.min(15, parseInt(document.getElementById('insCols').value, 10) || 4));
+      const list = getPageStrokes();
+      list.push({ tool: 'table', x: 0.25, y: 0.25, w: 0.48, h: 0.26, rows, cols, color: '#0F172A', width: 2, points: [] });
+      setTool('select'); selIndices = [list.length - 1];
+      insertMenu.classList.remove('open'); redrawInk(); autoSave();
+      toast(`📊 已插入 ${rows} × ${cols} 空白表格`);
+    };
+    document.getElementById('btnDoInsertCoord').onclick = () => {
+      const xMin = parseInt(document.getElementById('insXMin').value, 10);
+      const xMax = parseInt(document.getElementById('insXMax').value, 10);
+      const yMin = parseInt(document.getElementById('insYMin').value, 10);
+      const yMax = parseInt(document.getElementById('insYMax').value, 10);
+      const showGrid = document.getElementById('insGrid').checked;
+      const list = getPageStrokes();
+      list.push({
+        tool: 'coord', x: 0.25, y: 0.22, w: 0.46, h: 0.40,
+        xMin: isNaN(xMin) ? -5 : xMin, xMax: isNaN(xMax) ? 5 : xMax,
+        yMin: isNaN(yMin) ? -5 : yMin, yMax: isNaN(yMax) ? 5 : yMax,
+        showGrid, color: '#0F172A', width: 2, points: []
+      });
+      setTool('select'); selIndices = [list.length - 1];
+      insertMenu.classList.remove('open'); redrawInk(); autoSave();
+      toast('╋ 已插入十字坐標軸（可拖曳移動與縮放）');
+    };
+
+    // ========================================================================
+    // Export Real Annotated PDF (Respecting Page Reorder & Duplicated Pages)
+    // ========================================================================
+    document.getElementById('btnExportPdf').onclick = async () => {
+      if (!pdfBytes || !window.PDFLib) return toast('無法匯出 PDF');
+      toast('⏳ 正在將批註與頁序燒錄進 PDF...');
+      const srcDoc = await PDFLib.PDFDocument.load(pdfBytes);
+      const outDoc = await PDFLib.PDFDocument.create();
+      const copied = await outDoc.copyPages(srcDoc, pagesMeta.map(m => m.pdfPage - 1));
+      for (let i = 0; i < copied.length; i++) {
+        const page = outDoc.addPage(copied[i]);
+        const list = strokesByPage[pagesMeta[i].id];
+        if (!list || !list.length) continue;
+        const { width: pw, height: ph } = page.getSize();
+        const off = document.createElement('canvas'); off.width = 1600; off.height = Math.round(1600 * (ph / pw));
+        const octx = off.getContext('2d');
+        list.forEach(st => drawStroke(octx, st, off.width, off.height));
+        const pngBytes = await (await fetch(off.toDataURL('image/png'))).arrayBuffer();
+        const emb = await outDoc.embedPng(pngBytes);
+        page.drawImage(emb, { x: 0, y: 0, width: pw, height: ph });
+      }
+      const out = await outDoc.save();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([out], { type: 'application/pdf' }));
+      a.download = fileName.replace(/\.pdf$/i, '') + '_已批註.pdf';
+      a.click();
+      document.getElementById('saveMenu').classList.remove('open');
+      toast('✅ 已匯出含批註 PDF');
+    };
+
+    document.getElementById('btnDupCleanPage').onclick = () => {
+      document.getElementById('saveMenu').classList.remove('open');
+      duplicateCleanPage(curIdx);
+    };
+    document.getElementById('btnExportJson').onclick = () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ fileName, pagesMeta, strokesByPage }, null, 2)], { type: 'application/json' }));
+      a.download = fileName.replace(/\.pdf$/i, '') + '_批註專案.json';
+      a.click();
+    };
+    document.getElementById('jsonInput').onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      const data = JSON.parse(await f.text());
+      if (Array.isArray(data.pagesMeta) && data.pagesMeta.length) pagesMeta = data.pagesMeta;
+      if (data.strokesByPage) Object.assign(strokesByPage, data.strokesByPage);
+      await renderThumbnails(); await renderPage(curIdx); autoSave();
+      toast('✅ 已匯入專案批註');
+    };
+
+    // ========================================================================
+    // #9 4-Way Pan D-Pad
+    // ========================================================================
+    const dpadWrap = document.getElementById('dpadWrap');
+    
+    document.getElementById('dpadClose').onclick = () => { dpadWrap.classList.remove('open'); };
+    let dpadRaf = null;
+    dpadWrap.querySelectorAll('[data-dir]').forEach(btn => {
+      const step = () => {
+        const d = btn.dataset.dir, spd = 14;
+        if (d === 'up') stageScroll.scrollTop -= spd;
+        else if (d === 'down') stageScroll.scrollTop += spd;
+        else if (d === 'left') stageScroll.scrollLeft -= spd;
+        else if (d === 'right') stageScroll.scrollLeft += spd;
+        dpadRaf = requestAnimationFrame(step);
+      };
+      btn.onpointerdown = (e) => { e.preventDefault(); btn.setPointerCapture(e.pointerId); cancelAnimationFrame(dpadRaf); step(); };
+      const stop = () => { cancelAnimationFrame(dpadRaf); dpadRaf = null; };
+      btn.onpointerup = stop; btn.onpointercancel = stop;
+    });
+
+    // ========================================================================
+    // #6 Floating Scratchpad Whiteboard (Draggable + Resizable)
+    // ========================================================================
+    const wbPanel = document.getElementById('wbPanel');
+    const wbHead = document.getElementById('wbHead');
+    const wbBody = document.getElementById('wbBody');
+    const wbCanvas = document.getElementById('wbCanvas');
+    const wbCtx = wbCanvas.getContext('2d');
+    const btnWbToggle = document.getElementById('btnWbToggle');
+    let wbColor = '#0F172A', wbMode = 'pen', wbDrawing = false, wbStrokes = [], wbCur = null;
+
+    function resizeWb() {
+      const w = wbBody.clientWidth || 460, h = wbBody.clientHeight || 260;
+      const dpr = window.devicePixelRatio || 1;
+      wbCanvas.width = Math.floor(w * dpr); wbCanvas.height = Math.floor(h * dpr);
+      wbCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      redrawWb();
+    }
+    function redrawWb() {
+      const w = wbBody.clientWidth || 460, h = wbBody.clientHeight || 260;
+      wbCtx.clearRect(0, 0, w, h);
+      const all = wbCur ? wbStrokes.concat([wbCur]) : wbStrokes;
+      all.forEach(s => {
+        if (!s.pts.length) return;
+        wbCtx.save(); wbCtx.lineCap = 'round'; wbCtx.lineJoin = 'round';
+        wbCtx.strokeStyle = s.color; wbCtx.lineWidth = s.w;
+        wbCtx.beginPath(); wbCtx.moveTo(s.pts[0].x * w, s.pts[0].y * h);
+        for (let i = 1; i < s.pts.length; i++) wbCtx.lineTo(s.pts[i].x * w, s.pts[i].y * h);
+        wbCtx.stroke(); wbCtx.restore();
+      });
+    }
+    btnWbToggle.onclick = () => {
+      const o = wbPanel.classList.toggle('open');
+      btnWbToggle.classList.toggle('active', o);
+      if (o) requestAnimationFrame(resizeWb);
+    };
+    document.getElementById('btnWbClose').onclick = () => { wbPanel.classList.remove('open'); btnWbToggle.classList.remove('active'); };
+    wbPanel.querySelectorAll('.wb-dot').forEach(d => d.onclick = () => {
+      wbColor = d.dataset.wbc; wbMode = 'pen';
+      wbPanel.querySelectorAll('.wb-dot').forEach(x => x.classList.toggle('active', x === d));
+      document.getElementById('wbPenBtn').classList.add('active');
+      document.getElementById('wbEraserBtn').classList.remove('active');
+    });
+    document.getElementById('wbPenBtn').onclick = () => { wbMode = 'pen'; document.getElementById('wbPenBtn').classList.add('active'); document.getElementById('wbEraserBtn').classList.remove('active'); };
+    document.getElementById('wbEraserBtn').onclick = () => { wbMode = 'eraser'; document.getElementById('wbEraserBtn').classList.add('active'); document.getElementById('wbPenBtn').classList.remove('active'); };
+    document.getElementById('wbGridBtn').onclick = (e) => { const g = wbBody.classList.toggle('grid'); e.target.classList.toggle('active', g); };
+    document.getElementById('wbUndoBtn').onclick = () => { wbStrokes.pop(); redrawWb(); };
+    document.getElementById('wbClearBtn').onclick = () => { wbStrokes = []; redrawWb(); };
+
+    wbCanvas.onpointerdown = (e) => {
+      const r = wbCanvas.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height;
+      wbCanvas.setPointerCapture(e.pointerId); wbDrawing = true;
+      if (wbMode === 'eraser') {
+        wbStrokes = wbStrokes.filter(s => !s.pts.some(p => Math.hypot((p.x - nx) * r.width, (p.y - ny) * r.height) < 16));
+        redrawWb(); return;
+      }
+      wbCur = { color: wbColor, w: 3, pts: [{ x: nx, y: ny }] }; redrawWb();
+    };
+    wbCanvas.onpointermove = (e) => {
+      if (!wbDrawing) return;
+      const r = wbCanvas.getBoundingClientRect(), nx = (e.clientX - r.left) / r.width, ny = (e.clientY - r.top) / r.height;
+      if (wbMode === 'eraser') {
+        wbStrokes = wbStrokes.filter(s => !s.pts.some(p => Math.hypot((p.x - nx) * r.width, (p.y - ny) * r.height) < 16));
+        redrawWb(); return;
+      }
+      if (wbCur) { wbCur.pts.push({ x: nx, y: ny }); redrawWb(); }
+    };
+    wbCanvas.onpointerup = () => { wbDrawing = false; if (wbCur) { wbStrokes.push(wbCur); wbCur = null; redrawWb(); } };
+
+    // Drag & Resize Floating Whiteboard
+    (() => {
+      let drag = false, ox = 0, oy = 0;
+      wbHead.onpointerdown = (e) => {
+        if (e.target.closest('button')) return;
+        drag = true; const r = wbPanel.getBoundingClientRect(); ox = e.clientX - r.left; oy = e.clientY - r.top;
+        wbHead.setPointerCapture(e.pointerId);
+      };
+      wbHead.onpointermove = (e) => {
+        if (!drag) return;
+        wbPanel.style.left = Math.max(8, Math.min(window.innerWidth - 120, e.clientX - ox)) + 'px';
+        wbPanel.style.top = Math.max(58, Math.min(window.innerHeight - 80, e.clientY - oy)) + 'px';
+      };
+      wbHead.onpointerup = () => { drag = false; };
+
+      const rz = document.getElementById('wbResize');
+      let rzg = false, sx = 0, sy = 0, sw = 0, sh = 0;
+      rz.onpointerdown = (e) => {
+        e.stopPropagation(); rzg = true; sx = e.clientX; sy = e.clientY;
+        sw = wbPanel.offsetWidth; sh = wbPanel.offsetHeight; rz.setPointerCapture(e.pointerId);
+      };
+      rz.onpointermove = (e) => {
+        if (!rzg) return;
+        wbPanel.style.width = Math.max(280, sw + (e.clientX - sx)) + 'px';
+        wbPanel.style.height = Math.max(220, sh + (e.clientY - sy)) + 'px';
+        resizeWb();
+      };
+      rz.onpointerup = () => { rzg = false; };
+    })();
+
+    // ========================================================================
+    // UI Controls, Pan, Calculator & Keyboard Shortcuts
+    // ========================================================================
+    document.getElementById('pdfInput').onchange = e => loadPdfFile(e.target.files[0]);
+    document.getElementById('pdfInputEmpty').onchange = e => loadPdfFile(e.target.files[0]);
+    emptyDrop.ondragover = e => { e.preventDefault(); emptyDrop.classList.add('dragover'); };
+    emptyDrop.ondragleave = () => emptyDrop.classList.remove('dragover');
+    emptyDrop.ondrop = e => { e.preventDefault(); emptyDrop.classList.remove('dragover'); loadPdfFile(e.dataTransfer.files[0]); };
+
+    document.getElementById('btnThumbs').onclick = () => { const c = document.getElementById('thumbSidebar').classList.toggle('collapsed'); document.body.classList.toggle('thumbs-collapsed', c); };
+    document.getElementById('btnPrev').onclick = () => renderPage(curIdx - 1);
+    document.getElementById('btnNext').onclick = () => renderPage(curIdx + 1);
+    document.getElementById('btnZoomOut').onclick = () => { zoom = Math.max(0.6, +(zoom - 0.15).toFixed(2)); renderPage(curIdx); };
+    document.getElementById('btnZoomIn').onclick = () => { zoom = Math.min(2.5, +(zoom + 0.15).toFixed(2)); renderPage(curIdx); };
+    document.getElementById('btnSaveMenu').onclick = (e) => { e.stopPropagation(); insertMenu.classList.remove('open'); document.getElementById('saveMenu').classList.toggle('open'); };
+    document.getElementById('btnClearPage').onclick = () => { clearCurrentPage(); document.getElementById('saveMenu').classList.remove('open'); };
+    
+    
+    document.getElementById('btnUndo').onclick = () => { const l = getPageStrokes(); if (l.length) { getPageRedo().push(l.pop()); selIndices = []; redrawInk(); autoSave(); } };
+    document.getElementById('btnRedo').onclick = () => { const r = getPageRedo(); if (r.length) { getPageStrokes().push(r.pop()); redrawInk(); autoSave(); } };
+    document.getElementById('btnExt').onclick = (e) => { const o = extDrawer.classList.toggle('open'); e.currentTarget.textContent = o ? '➖ 收合' : '➕ 快捷'; if (!o) closePopover(); };
+
+    const DOCKS = ['dock-right', 'dock-bottom', 'dock-left', 'dock-top'];
+    const dockPicker = document.getElementById('dockPicker');
+    function applyDock(mode) {
+      DOCKS.forEach(d => auxToolbar.classList.remove(d));
+      auxToolbar.classList.add(mode);
+      dockPicker.querySelectorAll('[data-dock]').forEach(b => b.classList.toggle('active', b.dataset.dock === mode));
+      dockPicker.classList.remove('open');
+      if (popId) openPopover(popId);
+    }
+    document.getElementById('btnDock').onclick = (e) => {
+      e.stopPropagation();
+      const r = e.currentTarget.getBoundingClientRect();
+      dockPicker.style.left = Math.max(8, Math.min(window.innerWidth - 130, r.left - 120)) + 'px';
+      dockPicker.style.top = Math.max(64, Math.min(window.innerHeight - 130, r.top)) + 'px';
+      dockPicker.classList.toggle('open');
+    };
+    dockPicker.querySelectorAll('[data-dock]').forEach(b => b.onclick = () => applyDock(b.dataset.dock));
+    document.getElementById('dockPickerClose').onclick = () => dockPicker.classList.remove('open');
+
+    // Drag toolbar handle to snap to nearest screen edge (#4)
+    (() => {
+      const handle = document.getElementById('auxDragHandle');
+      let dragging = false;
+      handle.onpointerdown = (e) => { e.stopPropagation(); dragging = true; handle.setPointerCapture(e.pointerId); };
+      handle.onpointerup = (e) => {
+        if (!dragging) return; dragging = false;
+        const dL = e.clientX, dR = window.innerWidth - e.clientX;
+        const dT = e.clientY - 56, dB = window.innerHeight - e.clientY;
+        const m = Math.min(dL, dR, dT, dB);
+        if (m === dL) applyDock('dock-left');
+        else if (m === dR) applyDock('dock-right');
+        else if (m === dT) applyDock('dock-top');
+        else applyDock('dock-bottom');
+      };
+      handle.onpointercancel = () => { dragging = false; };
+    })();
+    auxToolbar.querySelectorAll('[data-tool]').forEach(b => b.onclick = () => setTool(b.dataset.tool));
+
+    // Radial Hub drag & expand
+    (() => {
+      const hub = document.getElementById('radialHub');
+      let drag = false, moved = false, sx = 0, sy = 0, ol = 0, ot = 0;
+      hub.onpointerdown = (e) => { e.stopPropagation(); drag = true; moved = false; const r = radialWrap.getBoundingClientRect(); sx = e.clientX; sy = e.clientY; ol = r.left; ot = r.top; hub.setPointerCapture(e.pointerId); };
+      hub.onpointermove = (e) => { if (!drag) return; if (Math.hypot(e.clientX - sx, e.clientY - sy) > 5) moved = true; if (!moved) return; radialWrap.style.left = Math.max(8, Math.min(window.innerWidth - 56, ol + e.clientX - sx)) + 'px'; radialWrap.style.top = Math.max(66, Math.min(window.innerHeight - 56, ot + e.clientY - sy)) + 'px'; radialWrap.style.bottom = 'auto'; };
+      hub.onpointerup = () => { if (!drag) return; drag = false; if (!moved) setWheelOpen(!wheelOpen); };
+    })();
+
+    document.addEventListener('pointerdown', (e) => {
+      if (wheelOpen && !radialWrap.contains(e.target)) setWheelOpen(false);
+      if (popId && !slotPopover.contains(e.target) && !e.target.closest('.mini-slot')) closePopover();
+      if (!e.target.closest('#saveMenu') && !e.target.closest('#btnSaveMenu')) document.getElementById('saveMenu').classList.remove('open');
+      if (!e.target.closest('#insertMenu') && !e.target.closest('#btnInsertMenu')) insertMenu.classList.remove('open');
+    });
+
+    const btnPanToggle = document.getElementById('btnPanToggle');
+    const btnAnnotToggle = document.getElementById('btnAnnotToggle');
+    function setPanMode(on) {
+      panMode = on;
+      btnPanToggle.classList.toggle('active', panMode);
+      dpadWrap.classList.toggle('open', panMode);
+      if (panMode) { annotOn = false; btnAnnotToggle.classList.remove('active'); }
+      else { annotOn = true; btnAnnotToggle.classList.add('active'); }
+      syncPointerMode();
+    }
+    btnPanToggle.onclick = () => { setPanMode(!panMode); toast(panMode ? '👆 移動模式：拖曳畫面或使用右下角方向盤' : '✏️ 回到批註模式'); };
+    btnAnnotToggle.onclick = () => setPanMode(false);
+
+    function beginPan(e) {
+      if (!pdfDoc) return;
+      panActive = true; panStart = { x: e.clientX, y: e.clientY, sl: stageScroll.scrollLeft, st: stageScroll.scrollTop };
+      stageScroll.classList.add('panning'); stageScroll.setPointerCapture(e.pointerId);
+    }
+    stageScroll.addEventListener('pointerdown', (e) => { if (e.button === 1 || ((panMode || spacePan) && e.button === 0)) { e.preventDefault(); beginPan(e); } });
+    stageScroll.addEventListener('pointermove', (e) => { if (!panActive || !panStart) return; stageScroll.scrollLeft = panStart.sl - (e.clientX - panStart.x); stageScroll.scrollTop = panStart.st - (e.clientY - panStart.y); });
+    function endPan() { if (!panActive) return; panActive = false; panStart = null; stageScroll.classList.remove('panning'); }
+    stageScroll.addEventListener('pointerup', endPan);
+    stageScroll.addEventListener('pointercancel', endPan);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if (e.code === 'Space' && !spacePan && pdfDoc) { spacePan = true; syncPointerMode(); e.preventDefault(); }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && tool === 'select' && selIndices.length > 0) { e.preventDefault(); deleteSelectedStrokes(); }
+      if (e.key === 'Escape') { if (popId) closePopover(); else if (wheelOpen) setWheelOpen(false); else if (poly) { poly = null; redrawInk(); } }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c' && tool === 'select' && selIndices.length > 0) { e.preventDefault(); copySelectedStrokes(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) document.getElementById('btnRedo').click(); else document.getElementById('btnUndo').click(); }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); document.getElementById('btnRedo').click(); }
+    });
+    window.addEventListener('keyup', (e) => { if (e.code === 'Space' && spacePan) { spacePan = false; endPan(); syncPointerMode(); } });
+
+    // Calculator Engine
+    const calcPanel = document.getElementById('calcPanel'), calcHead = document.getElementById('calcHead');
+    const calcExprEl = document.getElementById('calcExpr'), calcValEl = document.getElementById('calcVal');
+    const btnCalcToggle = document.getElementById('btnCalcToggle');
+    let calcInput = '', calcLastAns = 0, calcJustEvaluated = false;
+    function isCalcOpen() { return calcPanel.classList.contains('open'); }
+    function toggleCalc(force) { const n = typeof force === 'boolean' ? force : !isCalcOpen(); calcPanel.classList.toggle('open', n); btnCalcToggle.classList.toggle('active', n); }
+    btnCalcToggle.onclick = () => toggleCalc();
+    document.getElementById('btnCalcClose').onclick = () => toggleCalc(false);
+    document.getElementById('btnCalcCopy').onclick = () => { const t = calcValEl.textContent || '0'; navigator.clipboard?.writeText(t).then(() => toast('📋 已複製：' + t)).catch(() => toast('結果：' + t)); };
+    const fmtCalc = s => (s || '0').replace(/\*/g, '×').replace(/\//g, '÷').replace(/sqrt\(/g, '√(').replace(/pi/g, 'π');
+    function updateCalc(ex) { if (typeof ex === 'string') calcExprEl.textContent = ex; calcValEl.textContent = fmtCalc(calcInput); }
+    function calcAppend(tk) { if (calcJustEvaluated) { calcInput = /^[+\-*/^]/.test(tk) ? String(calcLastAns) : ''; if (!calcInput) calcExprEl.textContent = ''; calcJustEvaluated = false; } calcInput += tk; updateCalc(); }
+    function calcEval() {
+      if (!calcInput.trim()) return;
+      const raw = calcInput;
+      try {
+        let ex = raw; const oc = (ex.match(/\(/g) || []).length, cc = (ex.match(/\)/g) || []).length;
+        if (oc > cc) ex += ')'.repeat(oc - cc);
+        const s = ex.replace(/Ans/g, `(${calcLastAns})`).replace(/pi/g, '(Math.PI)').replace(/log\(/g, 'Math.log10(').replace(/ln\(/g, 'Math.log(').replace(/sqrt\(/g, 'Math.sqrt(').replace(/\^/g, '**');
+        if (!/^[0-9+\-*/().,\sMathlog10sqrtPI*]+$/.test(s)) throw 0;
+        const r = Function('"use strict";return(' + s + ')')();
+        if (typeof r !== 'number' || !Number.isFinite(r)) throw 0;
+        const rd = Math.abs(r) < 1e-12 ? 0 : Number(r.toPrecision(12));
+        calcLastAns = rd; calcExprEl.textContent = fmtCalc(raw) + ' ='; calcInput = String(rd); calcValEl.textContent = calcInput; calcJustEvaluated = true;
+      } catch (_) { calcExprEl.textContent = fmtCalc(raw); calcValEl.textContent = '錯誤'; calcJustEvaluated = true; }
+    }
+    function calcAct(a) {
+      if (a === 'ac') { calcInput = ''; calcExprEl.textContent = ''; calcJustEvaluated = false; updateCalc(); }
+      else if (a === 'back') { if (calcJustEvaluated) { calcInput = ''; calcJustEvaluated = false; } else calcInput = calcInput.replace(/(sqrt\(|log\(|ln\(|Ans|pi|.)$/, ''); updateCalc(); }
+      else if (a === 'ans') calcAppend('Ans');
+      else if (a === 'neg' && calcInput) { calcInput = calcInput.startsWith('-') ? calcInput.slice(1) : '-' + calcInput; calcJustEvaluated = false; updateCalc(); }
+      else if (a === 'eq') calcEval();
+    }
+    document.getElementById('calcGrid').onclick = (e) => { const b = e.target.closest('.calc-key'); if (!b) return; if (b.dataset.k) calcAppend(b.dataset.k); else if (b.dataset.act) calcAct(b.dataset.act); };
+    (() => {
+      let drag = false, ox = 0, oy = 0;
+      calcHead.onpointerdown = (e) => { if (e.target.closest('button')) return; drag = true; const r = calcPanel.getBoundingClientRect(); ox = e.clientX - r.left; oy = e.clientY - r.top; calcPanel.style.right = 'auto'; calcPanel.style.left = r.left + 'px'; calcPanel.style.top = r.top + 'px'; calcHead.setPointerCapture(e.pointerId); };
+      calcHead.onpointermove = (e) => { if (!drag) return; calcPanel.style.left = Math.max(8, Math.min(window.innerWidth - calcPanel.offsetWidth - 8, e.clientX - ox)) + 'px'; calcPanel.style.top = Math.max(62, Math.min(window.innerHeight - calcPanel.offsetHeight - 8, e.clientY - oy)) + 'px'; };
+      calcHead.onpointerup = () => { drag = false; };
+    })();
+    window.addEventListener('keydown', (e) => {
+      if (!isCalcOpen() || (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) || e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key;
+      if (/^[0-9]$/.test(k) || ['+','-','*','/','.','(',')','^'].includes(k)) { e.preventDefault(); calcAppend(k); }
+      else if (k === 'Enter' || k === '=') { e.preventDefault(); calcEval(); }
+      else if (k === 'Backspace') { e.preventDefault(); calcAct('back'); }
+      else if (k === 'Delete') { e.preventDefault(); calcAct('ac'); }
+      else if (k === 'Escape') { e.preventDefault(); toggleCalc(false); }
+    }, true);
+
+    renderExtDrawer();
+  </script>
+</body>
+</html>
