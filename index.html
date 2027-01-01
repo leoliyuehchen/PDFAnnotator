@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Drawboard 風格 PDF 批註器｜全能旗艦版 v4</title>
+  <title>曲豆 PDF 批註器｜全能旗艦版 v5.1（跨裝置響應式）</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
@@ -561,6 +561,68 @@
       background: rgba(37,99,235,0.14); border: 1px solid rgba(147,197,253,0.35);
       color: #E2E8F0; font-size: 12.5px; font-weight: 800; text-align: center;
     }
+
+    /* ========================================================================
+       v5 跨裝置響應式 UI/UX（平板直向 <1024px & 手機直向 <640px）
+       ======================================================================== */
+    .thumb-backdrop {
+      position: fixed; inset: 0; top: var(--nav-h); z-index: 125;
+      background: rgba(15,23,42,0.58); backdrop-filter: blur(2px);
+      display: none;
+    }
+    .thumb-backdrop.open { display: block; }
+    .tb-more-btn { display: none; }
+    .mobile-tools-menu {
+      position: fixed; top: calc(var(--nav-h) + 6px); right: 10px; width: 210px;
+      background: #0F172A; border: 1px solid var(--border); border-radius: 13px;
+      padding: 8px; display: none; flex-direction: column; gap: 6px;
+      box-shadow: 0 14px 34px rgba(0,0,0,0.52); z-index: 236;
+    }
+    .mobile-tools-menu.open { display: flex; }
+    .mobile-tools-menu .tb-btn { width: 100%; justify-content: flex-start; }
+
+    /* 面板防破版（任何尺寸裝置皆不超出 94vw） */
+    .wb-panel { max-width: 94vw; max-height: calc(100vh - 80px); }
+    .calc-panel { max-width: 94vw; }
+
+    /* 平板直向 (< 1024px) */
+    @media (max-width: 1023px) {
+      .stage-scroll { padding: 14px 16px 84px 16px; }
+      .thumb-sidebar {
+        position: fixed; top: var(--nav-h); left: 0; bottom: 0; z-index: 130;
+        box-shadow: 10px 0 32px rgba(0,0,0,0.52);
+      }
+      .thumb-sidebar.collapsed { width: 0; padding: 0; border-right: none; box-shadow: none; }
+      .float-pill-left, body.thumbs-collapsed .float-pill-left { left: 12px; }
+      .float-pill-right { right: 12px; }
+      .radial-wrap, body.thumbs-collapsed .radial-wrap { left: 14px; bottom: 70px; }
+      .doc-name { max-width: 100px; }
+    }
+
+    /* 手機直向 (< 640px) */
+    @media (max-width: 639px) {
+      .topbar { padding: 0 6px; gap: 4px; }
+      .tb-btn { height: 32px; padding: 0 8px; font-size: 12px; }
+      .doc-name { display: none; }
+      .tb-hide-sm { display: none !important; }
+      .tb-more-btn { display: inline-flex; }
+      .stage-scroll { padding: 8px 6px 96px 6px; }
+      .radial-wheel { width: 270px; height: 270px; }
+      .float-pill { padding: 4px 6px; gap: 3px; bottom: 12px; }
+      .fp-btn { height: 28px; min-width: 28px; padding: 0 6px; font-size: 12px; }
+      .fp-lbl { display: none; }
+      .fp-badge { font-size: 11.5px; padding: 0 3px; }
+      .radial-wrap, body.thumbs-collapsed .radial-wrap { left: 10px; bottom: 58px; }
+      .dpad-wrap { right: 10px; bottom: 56px; }
+      /* 手機版屬性浮層改為底部抽屜 (Bottom Sheet) */
+      .slot-popover.open {
+        left: 50% !important; top: auto !important; bottom: 10px !important;
+        transform: translateX(-50%); width: min(340px, 94vw) !important;
+        max-height: 70vh; overflow-y: auto;
+      }
+      .wb-panel { left: 3vw !important; width: 94vw !important; height: 52vh !important; }
+      .calc-panel { right: 3vw !important; left: auto !important; width: min(286px, 94vw) !important; }
+    }
   </style>
 </head>
 <body>
@@ -568,19 +630,31 @@
     <div class="tb-group">
       <button class="tb-btn" id="btnThumbs" title="開關縮圖列">📑 縮圖</button>
       <label class="tb-btn primary" title="載入本機 PDF 檔">📂 開啟 PDF <input type="file" id="pdfInput" class="sr-file" accept=".pdf,application/pdf" /></label>
+      <button class="tb-btn" id="btnClosePdf" disabled title="關閉目前 PDF 並回到初始頁面">✕ <span class="fp-lbl">關閉</span></button>
       <span class="doc-name" id="docName">尚未載入 PDF</span>
     </div>
     <div class="tb-group">
-      <button class="tb-btn active" id="btnAnnotToggle" disabled>✏️ 批註</button>
-      <button class="tb-btn" id="btnPanToggle" disabled title="移動模式：拖曳 PDF 並開啟四向移動盤（也可按住 Space 或中鍵拖曳）">👆 移動</button>
-      <button class="tb-btn" id="btnInsertMenu" disabled title="插入空白表格、十字坐標軸或圖片">➕ 插入 ▾</button>
-      <button class="tb-btn" id="btnWbToggle" title="開啟／關閉浮動草稿白板">📝 白板</button>
-      <button class="tb-btn" id="btnCalcToggle" title="開啟／關閉科學計算機">🧮 計算機</button>
-      <button class="tb-btn" id="btnHelp" title="查看操作說明與快捷鍵 (?)">❓ 說明</button>
-      <button class="tb-btn primary" id="btnSaveMenu" disabled>💾 儲存 ▾</button>
+      <button class="tb-btn active" id="btnAnnotToggle" disabled>✏️ <span class="fp-lbl">批註</span></button>
+      <button class="tb-btn" id="btnPanToggle" disabled title="移動模式：拖曳 PDF 並開啟四向移動盤（也可按住 Space 或中鍵拖曳）">👆 <span class="fp-lbl">移動</span></button>
+      <button class="tb-btn tb-hide-sm" id="btnStylusOnly" title="僅觸控筆書寫（開啟後手指滑動畫面、防手掌誤觸）">🖊️ 僅筆</button>
+      <button class="tb-btn tb-hide-sm" id="btnInsertMenu" disabled title="插入空白表格、十字坐標軸或圖片">➕ 插入 ▾</button>
+      <button class="tb-btn tb-hide-sm" id="btnWbToggle" title="開啟／關閉浮動草稿白板">📝 白板</button>
+      <button class="tb-btn tb-hide-sm" id="btnCalcToggle" title="開啟／關閉科學計算機">🧮 計算機</button>
+      <button class="tb-btn tb-hide-sm" id="btnHelp" title="查看操作說明與快捷鍵 (?)">❓ 說明</button>
+      <button class="tb-btn tb-more-btn" id="btnMobileTools" title="更多工具">⋯ 工具</button>
+      <button class="tb-btn primary" id="btnSaveMenu" disabled>💾 <span class="fp-lbl">儲存 ▾</span></button>
     </div>
   </header>
 
+  <!-- Mobile Tools Overflow Menu (<640px) -->
+  <div class="mobile-tools-menu" id="mobileToolsMenu">
+    <button class="tb-btn" id="mBtnStylus">🖊️ 僅觸控筆書寫（防誤觸）</button>
+    <button class="tb-btn" id="mBtnInsert">➕ 插入表格／坐標／圖片</button>
+    <button class="tb-btn" id="mBtnWb">📝 浮動計算白板</button>
+    <button class="tb-btn" id="mBtnCalc">🧮 科學計算機</button>
+    <button class="tb-btn" id="mBtnHelp">❓ 操作說明</button>
+  </div>
+  <div class="thumb-backdrop" id="thumbBackdrop"></div>
   <!-- Insert Dropdown (#2 & #10) -->
   <div class="drop-menu" id="insertMenu" style="right:175px;width:292px;">
     <div class="ins-tabs">
@@ -638,6 +712,7 @@
     <button class="tb-btn" id="btnExportJson">📦 匯出可續編專案檔 (.json)</button>
     <label class="tb-btn" style="justify-content:center">📥 匯入專案檔 (.json) <input type="file" id="jsonInput" class="sr-file" accept=".json,application/json" /></label>
     <button class="tb-btn" id="btnClearPage">🗑️ 清除本頁批註</button>
+    <button class="tb-btn" id="btnClosePdfMenu">🚪 關閉目前 PDF（回首頁）</button>
     <div class="save-note">🟢 本機自動記憶已啟用（含自訂快捷與頁序）</div>
   </div>
 
@@ -646,7 +721,7 @@
     <main class="stage-scroll" id="stageScroll">
       <div class="empty-drop" id="emptyDrop">
         <h2>📄 拖曳或選擇 PDF 開始批註</h2>
-        <p>全能旗艦版 v4：支援波浪底線、可新增／調序快捷列、圈選縮放與複製貼上、<code>Ctrl+V</code> 截圖釘選浮動、浮動草稿白板、複製乾淨頁與頁面調序、四向畫面移動盤、插入空白表格與十字坐標軸。</p>
+        <p>全能旗艦版 v5.1（跨裝置響應式）：支援波浪底線、可新增／調序快捷列、圈選縮放與複製貼上、<code>Ctrl+V</code> 截圖釘選浮動、浮動草稿白板、複製乾淨頁與頁面調序、四向畫面移動盤、插入空白表格與十字坐標軸。</p>
         <label class="tb-btn primary" style="height:42px;padding:0 20px;font-size:15px">📂 選擇 PDF 檔案 <input type="file" id="pdfInputEmpty" class="sr-file" accept=".pdf,application/pdf" /></label>
         <div class="copyright-pill">投商曲豆丘山修訂｜教學專用</div>
       </div>
@@ -691,19 +766,20 @@
 
   <!-- Bottom-Left Floating Undo/Redo (#6) -->
   <div class="float-pill float-pill-left" id="floatUndoRedo">
-    <button type="button" class="fp-btn" id="btnUndo" title="復原 (Ctrl+Z)">↩️ 復原</button>
-    <button type="button" class="fp-btn" id="btnRedo" title="重做 (Ctrl+Y / Ctrl+Shift+Z)">↪️ 重做</button>
+    <button type="button" class="fp-btn" id="btnUndo" title="復原 (Ctrl+Z)">↩️<span class="fp-lbl"> 復原</span></button>
+    <button type="button" class="fp-btn" id="btnRedo" title="重做 (Ctrl+Y / Ctrl+Shift+Z)">↪️<span class="fp-lbl"> 重做</span></button>
   </div>
 
-  <!-- Bottom-Right Floating Page & Zoom (#5) -->
+  <!-- Bottom-Right Floating Page & Zoom (#5 + Fit Width/Page) -->
   <div class="float-pill float-pill-right" id="floatPageZoom">
     <button type="button" class="fp-btn" id="btnPrev" disabled title="上一頁">←</button>
     <span class="fp-badge" id="pageBadge">0 / 0</span>
     <button type="button" class="fp-btn" id="btnNext" disabled title="下一頁">→</button>
     <span class="fp-sep"></span>
-    <button type="button" class="fp-btn" id="btnZoomOut" disabled title="縮小">−</button>
-    <span class="fp-badge" id="zoomBadge">100%</span>
-    <button type="button" class="fp-btn" id="btnZoomIn" disabled title="放大">+</button>
+    <button type="button" class="fp-btn" id="btnFitToggle" disabled title="切換：符合寬度 / 符合整頁">⊡</button>
+    <button type="button" class="fp-btn tb-hide-sm" id="btnZoomOut" disabled title="縮小">−</button>
+    <span class="fp-badge tb-hide-sm" id="zoomBadge">100%</span>
+    <button type="button" class="fp-btn tb-hide-sm" id="btnZoomIn" disabled title="放大">+</button>
   </div>
 
   <!-- 🕹️ 4-Way Pan D-Pad (#9) -->
@@ -790,20 +866,20 @@
   <div class="help-modal" id="helpModal">
     <div class="help-card">
       <div class="help-head">
-        <span>❓ Drawboard 風格 PDF 批註器｜操作說明</span>
+        <span>❓ 曲豆 PDF 批註器｜操作說明</span>
         <button type="button" class="calc-mini-btn" id="btnHelpClose">✕</button>
       </div>
       <div class="help-body">
         <div class="help-grid">
           <div class="help-box"><strong>✏️ 雙層輪盤與自訂快捷</strong>點擊左下角圓球展開雙層輪盤；右側快捷區支援按 <code>＋</code> 新增筆槽、拖曳換位或在 <code>▾</code> 浮層按 ◀/▶ 調整順序。<code>📐 直尺</code> 與 <code>🧭 量角器</code> 為開關模式，點擊不會切掉手上的畫筆。</div>
-          <div class="help-box"><strong>👆 移動模式與四向方向盤</strong>點頂部 <code>👆 移動</code> 可拖曳平移 PDF 並開啟右下角四向方向盤；批註中也可按住 <kbd>Space</kbd> 或滑鼠中鍵暫時平移。</div>
+          <div class="help-box"><strong>👆 移動模式、雙指縮放與防誤觸</strong>支援<strong>雙指捏合縮放／雙指拖曳平移</strong>；開啟 <code>🖊️ 僅筆</code> 後可防手掌誤觸（手指滑動畫面、觸控筆書寫）。點 <code>⊡</code> 可一鍵切換符合寬度／符合整頁。<br/>點頂部 <code>👆 移動</code> 可拖曳平移 PDF 並開啟右下角四向方向盤；批註中也可按住 <kbd>Space</kbd> 或滑鼠中鍵暫時平移。</div>
           <div class="help-box"><strong>〰 多樣態底線與自動校正</strong>在 <code>🖍 螢光</code> 切換 <code>U̲ 底線</code> 後，可選實線、虛線、波浪線、雙底線，拖曳反白 PDF 文字自動對齊；一般畫筆手繪圖形停頓 0.5 秒自動校正。</div>
           <div class="help-box"><strong>✋ 圈選縮放、複製貼上與編輯</strong>選取模式可套索多選、拉動四角白色方塊縮放（按 <kbd>Shift</kbd> 等比例）、<kbd>Ctrl+C</kbd>/<kbd>Ctrl+V</kbd> 複製貼上、雙擊文字方塊原地編輯。</div>
           <div class="help-box"><strong>📌 截圖釘選、白板與計算機</strong>按 <kbd>Ctrl+V</kbd> 預設將截圖貼在 PDF 上，點選後按 <code>📌 釘選</code> 即浮動於最上層（批註畫在下方）。浮動白板與計算機預設點外面自動收合，按 <code>📌</code> 可釘選常駐。</div>
           <div class="help-box"><strong>📊 插入工具與頁面管理</strong><code>➕ 插入 ▾</code> 提供 8×8 格網快速插表格與 <code>-5/+5</code> 坐標軸設定；左側縮圖列可點 <code>↑</code>/<code>↓</code> 調換頁序或點 <code>📄</code> 複製乾淨無批註頁。</div>
           <div class="help-box" style="grid-column:span 2"><strong>⌨️ 常用快捷鍵</strong><kbd>Ctrl+Z</kbd> 復原｜<kbd>Ctrl+Y</kbd>／<kbd>Ctrl+Shift+Z</kbd> 重做｜<kbd>Ctrl+C</kbd> 複製批註｜<kbd>Ctrl+V</kbd> 貼上截圖或批註｜<kbd>Delete</kbd> 刪除（5秒內可復原）｜<kbd>Space</kbd> 暫時平移｜<kbd>Shift</kbd> 角度鎖定／等比縮放｜<kbd>?</kbd> 說明</div>
         </div>
-        <div class="help-copyright">投商曲豆丘山修訂｜Drawboard 風格 PDF 批註器 全能旗艦版 v4｜僅供教學使用</div>
+        <div class="help-copyright">投商曲豆丘山修訂｜曲豆 PDF 批註器 全能旗艦版 v5.1（跨裝置響應式）｜僅供教學使用</div>
       </div>
     </div>
   </div>
@@ -944,6 +1020,7 @@
         Object.keys(strokesByPage).forEach(k => delete strokesByPage[k]);
         document.getElementById('docName').textContent = fileName;
         document.getElementById('btnSaveMenu').disabled = false;
+        document.getElementById('btnClosePdf').disabled = false;
         document.getElementById('btnInsertMenu').disabled = false;
         document.getElementById('btnAnnotToggle').disabled = false;
         document.getElementById('btnPanToggle').disabled = false;
@@ -954,94 +1031,12 @@
         document.getElementById('floatUndoRedo').classList.add('visible');
         document.getElementById('floatPageZoom').classList.add('visible');
         tryRestoreAutoSave();
+        await applyAutoFit('width', false);
         await renderPage(0);
         await renderThumbnails();
     
-    // ========================================================================
-    // v3 Enhancements: #2 Table Grid & Steppers, #3 Calc/WB Pin, #7 Help Modal
-    // ========================================================================
-    // #2 Visual 8x8 Table Grid Picker
-    (() => {
-      const grid = document.getElementById('tblGridPicker');
-      const hint = document.getElementById('tblGridHint');
-      const cells = [];
-      for (let r = 1; r <= 8; r++) {
-        for (let c = 1; c <= 8; c++) {
-          const cell = document.createElement('div');
-          cell.className = 'tbl-cell';
-          cell.dataset.r = r; cell.dataset.c = c;
-          cell.onmouseenter = () => {
-            hint.textContent = `${r} × ${c}`;
-            cells.forEach(x => x.classList.toggle('hi', Number(x.dataset.r) <= r && Number(x.dataset.c) <= c));
-          };
-          cell.onclick = () => {
-            document.getElementById('insRows').value = r;
-            document.getElementById('insCols').value = c;
-            document.getElementById('btnDoInsertTable').click();
-          };
-          cells.push(cell); grid.appendChild(cell);
-        }
-      }
-      // Steppers (-5, -1, +1, +5)
-      document.querySelectorAll('[data-step]').forEach(btn => {
-        btn.onclick = () => {
-          const [id, delta] = btn.dataset.step.split(':');
-          const inp = document.getElementById(id);
-          if (!inp) return;
-          let v = (parseInt(inp.value, 10) || 0) + parseInt(delta, 10);
-          if (inp.min !== '') v = Math.max(Number(inp.min), v);
-          if (inp.max !== '') v = Math.min(Number(inp.max), v);
-          inp.value = v;
-        };
-      });
-      // Coordinate Presets
-      document.querySelectorAll('[data-cpreset]').forEach(btn => {
-        btn.onclick = () => {
-          const [x1, x2, y1, y2] = btn.dataset.cpreset.split(',');
-          document.getElementById('insXMin').value = x1;
-          document.getElementById('insXMax').value = x2;
-          document.getElementById('insYMin').value = y1;
-          document.getElementById('insYMax').value = y2;
-        };
-      });
-    })();
 
-    // #3 Pin toggle for Calculator & Floating Whiteboard (unpinned auto-closes on outside click)
-    let wbPinned = false, calcPinned = false;
-    document.getElementById('btnWbPin').onclick = (e) => {
-      e.stopPropagation(); wbPinned = !wbPinned;
-      e.currentTarget.classList.toggle('pinned', wbPinned);
-      toast(wbPinned ? '📌 白板已釘選常駐' : '已取消釘選白板（點外面自動收合）');
-    };
-    document.getElementById('btnCalcPin').onclick = (e) => {
-      e.stopPropagation(); calcPinned = !calcPinned;
-      e.currentTarget.classList.toggle('pinned', calcPinned);
-      toast(calcPinned ? '📌 計算機已釘選常駐' : '已取消釘選計算機（點外面自動收合）');
-    };
-    document.addEventListener('pointerdown', (e) => {
-      if (dockPicker.classList.contains('open') && !dockPicker.contains(e.target) && !e.target.closest('#btnDock')) {
-        dockPicker.classList.remove('open');
-      }
-      if (wbPanel.classList.contains('open') && !wbPinned && !wbPanel.contains(e.target) && !e.target.closest('#btnWbToggle')) {
-        wbPanel.classList.remove('open'); btnWbToggle.classList.remove('active');
-      }
-      if (calcPanel.classList.contains('open') && !calcPinned && !calcPanel.contains(e.target) && !e.target.closest('#btnCalcToggle')) {
-        toggleCalc(false);
-      }
-    });
-
-    // #7 Help Modal
-    const helpModal = document.getElementById('helpModal');
-    document.getElementById('btnHelp').onclick = () => helpModal.classList.add('open');
-    document.getElementById('btnHelpClose').onclick = () => helpModal.classList.remove('open');
-    helpModal.onclick = (e) => { if (e.target === helpModal) helpModal.classList.remove('open'); };
-    window.addEventListener('keydown', (e) => {
-      if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
-      if (e.key === '?' || (e.shiftKey && e.key === '/')) { e.preventDefault(); helpModal.classList.toggle('open'); }
-      if (e.key === 'Escape' && helpModal.classList.contains('open')) helpModal.classList.remove('open');
-    });
-
-    renderExtDrawer();
+        renderExtDrawer();
         activateSlot(slotList[0].id, false);
         toast('✅ 載入完成（投商曲豆丘山修訂）');
       } catch (err) {
@@ -1098,7 +1093,7 @@
         });
         foot.append(lbl, acts);
         item.append(c, foot);
-        item.onclick = () => renderPage(i);
+        item.onclick = () => { renderPage(i); if (window.innerWidth < 1024) setThumbsCollapsed(true); };
         host.appendChild(item);
       }
     }
@@ -1134,6 +1129,7 @@
       document.getElementById('btnNext').disabled = curIdx >= pagesMeta.length - 1;
       document.getElementById('btnZoomOut').disabled = false;
       document.getElementById('btnZoomIn').disabled = false;
+      document.getElementById('btnFitToggle').disabled = false;
       document.querySelectorAll('.thumb-item').forEach((el, i) => el.classList.toggle('active', i === curIdx));
       poly = null; selIndices = []; lassoPts = null; hideSelBar();
       await renderPdfTextLayer(page, vp);
@@ -1734,7 +1730,20 @@
 
     function setWheelOpen(open) {
       wheelOpen = open;
-      if (open) { closePopover(); renderRadialWheel(); }
+      if (open) {
+        closePopover(); renderRadialWheel();
+        const r = radialWrap.getBoundingClientRect();
+        const pad = window.innerWidth < 640 ? 140 : 176;
+        let cx = r.left + 24, cy = r.top + 24;
+        const minX = pad, maxX = window.innerWidth - pad;
+        const minY = Math.max(pad, 62 + pad * 0.5), maxY = window.innerHeight - pad;
+        if (maxX > minX) cx = Math.max(minX, Math.min(maxX, cx));
+        else cx = window.innerWidth / 2;
+        if (maxY > minY) cy = Math.max(minY, Math.min(maxY, cy));
+        radialWrap.style.left = (cx - 24) + 'px';
+        radialWrap.style.top = (cy - 24) + 'px';
+        radialWrap.style.bottom = 'auto';
+      }
       radialWrap.classList.toggle('expanded', open);
     }
 
@@ -2261,6 +2270,10 @@
     inkCanvas.addEventListener('pointerdown', (e) => {
       if (wheelOpen) setWheelOpen(false);
       if (popId) closePopover();
+      if (stylusOnly && e.pointerType === 'touch') {
+        beginPan(e);
+        return;
+      }
       if (!annotOn || panMode || spacePan || tool === 'cursor' || e.button === 2) return;
       const r = inkCanvas.getBoundingClientRect(), W = r.width, H = r.height;
       const px = e.clientX - r.left, py = e.clientY - r.top, nx = px / W, ny = py / H;
@@ -2748,8 +2761,8 @@
     document.getElementById('btnThumbs').onclick = () => { const c = document.getElementById('thumbSidebar').classList.toggle('collapsed'); document.body.classList.toggle('thumbs-collapsed', c); };
     document.getElementById('btnPrev').onclick = () => renderPage(curIdx - 1);
     document.getElementById('btnNext').onclick = () => renderPage(curIdx + 1);
-    document.getElementById('btnZoomOut').onclick = () => { zoom = Math.max(0.6, +(zoom - 0.15).toFixed(2)); renderPage(curIdx); };
-    document.getElementById('btnZoomIn').onclick = () => { zoom = Math.min(2.5, +(zoom + 0.15).toFixed(2)); renderPage(curIdx); };
+    document.getElementById('btnZoomOut').onclick = () => { fitMode = 'manual'; zoom = Math.max(0.25, +(zoom - 0.15).toFixed(2)); renderPage(curIdx); };
+    document.getElementById('btnZoomIn').onclick = () => { fitMode = 'manual'; zoom = Math.min(2.5, +(zoom + 0.15).toFixed(2)); renderPage(curIdx); };
     document.getElementById('btnSaveMenu').onclick = (e) => { e.stopPropagation(); insertMenu.classList.remove('open'); document.getElementById('saveMenu').classList.toggle('open'); };
     document.getElementById('btnClearPage').onclick = () => { clearCurrentPage(); document.getElementById('saveMenu').classList.remove('open'); };
     
@@ -2897,6 +2910,270 @@
       else if (k === 'Delete') { e.preventDefault(); calcAct('ac'); }
       else if (k === 'Escape') { e.preventDefault(); toggleCalc(false); }
     }, true);
+
+    // ========================================================================
+    // v3 Enhancements: #2 Table Grid & Steppers, #3 Calc/WB Pin, #7 Help Modal
+    // ========================================================================
+    // #2 Visual 8x8 Table Grid Picker
+    (() => {
+      const grid = document.getElementById('tblGridPicker');
+      const hint = document.getElementById('tblGridHint');
+      const cells = [];
+      for (let r = 1; r <= 8; r++) {
+        for (let c = 1; c <= 8; c++) {
+          const cell = document.createElement('div');
+          cell.className = 'tbl-cell';
+          cell.dataset.r = r; cell.dataset.c = c;
+          cell.onmouseenter = () => {
+            hint.textContent = `${r} × ${c}`;
+            cells.forEach(x => x.classList.toggle('hi', Number(x.dataset.r) <= r && Number(x.dataset.c) <= c));
+          };
+          cell.onclick = () => {
+            document.getElementById('insRows').value = r;
+            document.getElementById('insCols').value = c;
+            document.getElementById('btnDoInsertTable').click();
+          };
+          cells.push(cell); grid.appendChild(cell);
+        }
+      }
+      // Steppers (-5, -1, +1, +5)
+      document.querySelectorAll('[data-step]').forEach(btn => {
+        btn.onclick = () => {
+          const [id, delta] = btn.dataset.step.split(':');
+          const inp = document.getElementById(id);
+          if (!inp) return;
+          let v = (parseInt(inp.value, 10) || 0) + parseInt(delta, 10);
+          if (inp.min !== '') v = Math.max(Number(inp.min), v);
+          if (inp.max !== '') v = Math.min(Number(inp.max), v);
+          inp.value = v;
+        };
+      });
+      // Coordinate Presets
+      document.querySelectorAll('[data-cpreset]').forEach(btn => {
+        btn.onclick = () => {
+          const [x1, x2, y1, y2] = btn.dataset.cpreset.split(',');
+          document.getElementById('insXMin').value = x1;
+          document.getElementById('insXMax').value = x2;
+          document.getElementById('insYMin').value = y1;
+          document.getElementById('insYMax').value = y2;
+        };
+      });
+    })();
+
+    // #3 Pin toggle for Calculator & Floating Whiteboard (unpinned auto-closes on outside click)
+    let wbPinned = false, calcPinned = false;
+    document.getElementById('btnWbPin').onclick = (e) => {
+      e.stopPropagation(); wbPinned = !wbPinned;
+      e.currentTarget.classList.toggle('pinned', wbPinned);
+      toast(wbPinned ? '📌 白板已釘選常駐' : '已取消釘選白板（點外面自動收合）');
+    };
+    document.getElementById('btnCalcPin').onclick = (e) => {
+      e.stopPropagation(); calcPinned = !calcPinned;
+      e.currentTarget.classList.toggle('pinned', calcPinned);
+      toast(calcPinned ? '📌 計算機已釘選常駐' : '已取消釘選計算機（點外面自動收合）');
+    };
+    document.addEventListener('pointerdown', (e) => {
+      if (dockPicker.classList.contains('open') && !dockPicker.contains(e.target) && !e.target.closest('#btnDock')) {
+        dockPicker.classList.remove('open');
+      }
+      if (wbPanel.classList.contains('open') && !wbPinned && !wbPanel.contains(e.target) && !e.target.closest('#btnWbToggle')) {
+        wbPanel.classList.remove('open'); btnWbToggle.classList.remove('active');
+      }
+      if (calcPanel.classList.contains('open') && !calcPinned && !calcPanel.contains(e.target) && !e.target.closest('#btnCalcToggle')) {
+        toggleCalc(false);
+      }
+    });
+
+    // #7 Help Modal
+    const helpModal = document.getElementById('helpModal');
+    document.getElementById('btnHelp').onclick = () => helpModal.classList.add('open');
+    document.getElementById('btnHelpClose').onclick = () => helpModal.classList.remove('open');
+    helpModal.onclick = (e) => { if (e.target === helpModal) helpModal.classList.remove('open'); };
+    window.addEventListener('keydown', (e) => {
+      if (e.target && ['INPUT', 'TEXTAREA'].includes(e.target.tagName)) return;
+      if (e.key === '?' || (e.shiftKey && e.key === '/')) { e.preventDefault(); helpModal.classList.toggle('open'); }
+      if (e.key === 'Escape' && helpModal.classList.contains('open')) helpModal.classList.remove('open');
+    });
+
+
+    // ========================================================================
+    // v5 跨裝置響應式引擎：智慧符合寬度/整頁、抽屜縮圖、雙指縮放、僅觸控筆模式
+    // ========================================================================
+    let fitMode = 'width'; // 'width' | 'page' | 'manual'
+    let stylusOnly = false;
+    const thumbSidebar = document.getElementById('thumbSidebar');
+    const thumbBackdrop = document.getElementById('thumbBackdrop');
+    const btnFitToggle = document.getElementById('btnFitToggle');
+    const btnStylusOnly = document.getElementById('btnStylusOnly');
+    const mobileToolsMenu = document.getElementById('mobileToolsMenu');
+
+    function setThumbsCollapsed(collapsed) {
+      thumbSidebar.classList.toggle('collapsed', collapsed);
+      document.body.classList.toggle('thumbs-collapsed', collapsed);
+      thumbBackdrop.classList.toggle('open', !collapsed && window.innerWidth < 1024);
+    }
+    document.getElementById('btnThumbs').onclick = () => {
+      setThumbsCollapsed(!thumbSidebar.classList.contains('collapsed'));
+    };
+    thumbBackdrop.onclick = () => setThumbsCollapsed(true);
+
+    async function applyAutoFit(mode = fitMode, doRender = true) {
+      if (!pdfDoc || !pagesMeta[curIdx]) return;
+      fitMode = mode;
+      const page = await pdfDoc.getPage(pagesMeta[curIdx].pdfPage);
+      const vp1 = page.getViewport({ scale: 1 });
+      const padX = window.innerWidth < 640 ? 14 : (window.innerWidth < 1024 ? 34 : 180);
+      const padY = window.innerWidth < 640 ? 110 : 100;
+      const availW = Math.max(240, stageScroll.clientWidth - padX);
+      const availH = Math.max(260, stageScroll.clientHeight - padY);
+      let nextZoom = availW / vp1.width;
+      if (mode === 'page') nextZoom = Math.min(availW / vp1.width, availH / vp1.height);
+      zoom = Math.max(0.25, Math.min(2.5, +nextZoom.toFixed(2)));
+      btnFitToggle.textContent = mode === 'width' ? '⬜' : '⊡';
+      btnFitToggle.title = mode === 'width' ? '目前：符合寬度（點擊切換符合整頁）' : '目前：符合整頁（點擊切換符合寬度）';
+      if (doRender) await renderPage(curIdx);
+    }
+
+    btnFitToggle.onclick = () => {
+      const next = (fitMode === 'width') ? 'page' : 'width';
+      applyAutoFit(next, true);
+      toast(next === 'width' ? '⊡ 已切換：符合螢幕寬度' : '⬜ 已切換：符合整頁檢視');
+    };
+
+    function applyResponsiveLayout() {
+      const narrow = window.innerWidth < 1024;
+      if (narrow) {
+        setThumbsCollapsed(true);
+        if (auxToolbar.classList.contains('dock-right') || auxToolbar.classList.contains('dock-left')) {
+          applyDock('dock-bottom');
+        }
+      }
+      if (pdfDoc && fitMode !== 'manual') {
+        clearTimeout(window._fitResizeT);
+        window._fitResizeT = setTimeout(() => applyAutoFit(fitMode, true), 180);
+      }
+    }
+    window.addEventListener('resize', applyResponsiveLayout);
+    window.addEventListener('orientationchange', () => setTimeout(applyResponsiveLayout, 250));
+    if (window.innerWidth < 1024) {
+      setThumbsCollapsed(true);
+      applyDock('dock-bottom');
+    }
+
+    // 僅觸控筆書寫模式（防手掌誤觸）
+    function toggleStylusOnly() {
+      stylusOnly = !stylusOnly;
+      btnStylusOnly.classList.toggle('active', stylusOnly);
+      document.getElementById('mBtnStylus').classList.toggle('active', stylusOnly);
+      toast(stylusOnly ? '🖊️ 僅觸控筆書寫：手指改為滑動畫面（防誤觸）' : '已關閉僅觸控筆模式（手指／筆皆可書寫）');
+    }
+    btnStylusOnly.onclick = toggleStylusOnly;
+
+    // 手機版「⋯ 工具」下拉選單
+    document.getElementById('btnMobileTools').onclick = (e) => {
+      e.stopPropagation();
+      mobileToolsMenu.classList.toggle('open');
+    };
+    document.getElementById('mBtnStylus').onclick = () => { toggleStylusOnly(); mobileToolsMenu.classList.remove('open'); };
+    document.getElementById('mBtnInsert').onclick = (e) => { e.stopPropagation(); mobileToolsMenu.classList.remove('open'); if (pdfDoc) insertMenu.classList.toggle('open'); else toast('請先開啟 PDF'); };
+    document.getElementById('mBtnWb').onclick = () => { mobileToolsMenu.classList.remove('open'); btnWbToggle.click(); };
+    document.getElementById('mBtnCalc').onclick = () => { mobileToolsMenu.classList.remove('open'); btnCalcToggle.click(); };
+    document.getElementById('mBtnHelp').onclick = () => { mobileToolsMenu.classList.remove('open'); helpModal.classList.add('open'); };
+    document.addEventListener('pointerdown', (e) => {
+      if (mobileToolsMenu.classList.contains('open') && !mobileToolsMenu.contains(e.target) && !e.target.closest('#btnMobileTools')) {
+        mobileToolsMenu.classList.remove('open');
+      }
+    });
+
+    // 雙指捏合縮放與雙指平移 (Pinch-to-Zoom & Two-Finger Pan)
+    (() => {
+      let pinchStartDist = 0, pinchStartZoom = 1, pinchMid = null, pinchStartScroll = null;
+      stageScroll.addEventListener('touchstart', (e) => {
+        if (e.touches.length === 2 && pdfDoc) {
+          e.preventDefault();
+          drawing = false; curStroke = null;
+          const [t1, t2] = [e.touches[0], e.touches[1]];
+          pinchStartDist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+          pinchStartZoom = zoom;
+          pinchMid = { x: (t1.clientX + t2.clientX) / 2, y: (t1.clientY + t2.clientY) / 2 };
+          pinchStartScroll = { sl: stageScroll.scrollLeft, st: stageScroll.scrollTop };
+        }
+      }, { passive: false });
+      stageScroll.addEventListener('touchmove', (e) => {
+        if (e.touches.length === 2 && pinchStartDist > 0 && pdfDoc) {
+          e.preventDefault();
+          const [t1, t2] = [e.touches[0], e.touches[1]];
+          const midX = (t1.clientX + t2.clientX) / 2, midY = (t1.clientY + t2.clientY) / 2;
+          stageScroll.scrollLeft = pinchStartScroll.sl - (midX - pinchMid.x);
+          stageScroll.scrollTop = pinchStartScroll.st - (midY - pinchMid.y);
+          const dist = Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+          const ratio = dist / pinchStartDist;
+          if (Math.abs(ratio - 1) > 0.08) {
+            fitMode = 'manual';
+            const targetZ = Math.max(0.25, Math.min(2.5, +(pinchStartZoom * ratio).toFixed(2)));
+            if (Math.abs(targetZ - zoom) >= 0.06) {
+              zoom = targetZ;
+              clearTimeout(window._pinchRenderT);
+              window._pinchRenderT = setTimeout(() => renderPage(curIdx), 90);
+            }
+          }
+        }
+      }, { passive: false });
+      stageScroll.addEventListener('touchend', (e) => {
+        if (e.touches.length < 2) pinchStartDist = 0;
+      });
+    })();
+
+
+    // ========================================================================
+    // 關閉目前 PDF 並回到初始頁面
+    // ========================================================================
+    function closePdfFile() {
+      if (!pdfDoc) return;
+      autoSave();
+      pdfBytes = null; pdfDoc = null; fileName = ''; pagesMeta = []; curIdx = 0;
+      selIndices = []; lassoPts = null; poly = null; curStroke = null; laser = [];
+      panMode = false; spacePan = false;
+      geo.ruler.on = false; geo.protractor.on = false;
+      Object.keys(strokesByPage).forEach(k => delete strokesByPage[k]);
+      Object.keys(redoByPage).forEach(k => delete redoByPage[k]);
+
+      document.getElementById('docName').textContent = '尚未載入 PDF';
+      document.getElementById('pdfInput').value = '';
+      document.getElementById('pdfInputEmpty').value = '';
+      document.getElementById('thumbSidebar').innerHTML = '';
+      textLayerEl.innerHTML = '';
+      pdfCanvas.getContext('2d').clearRect(0, 0, pdfCanvas.width, pdfCanvas.height);
+      inkCtx.clearRect(0, 0, inkCanvas.width, inkCanvas.height);
+      document.querySelectorAll('.pinned-img').forEach(el => el.remove());
+
+      pageShell.classList.remove('ready');
+      emptyDrop.style.display = 'flex';
+      auxToolbar.classList.remove('open');
+      radialWrap.classList.remove('visible', 'expanded');
+      document.getElementById('floatUndoRedo').classList.remove('visible');
+      document.getElementById('floatPageZoom').classList.remove('visible');
+      dpadWrap.classList.remove('open');
+      hideSelBar();
+      closePopover();
+      document.getElementById('saveMenu').classList.remove('open');
+      insertMenu.classList.remove('open');
+      dockPicker.classList.remove('open');
+
+      ['btnClosePdf', 'btnSaveMenu', 'btnInsertMenu', 'btnAnnotToggle', 'btnPanToggle',
+       'btnPrev', 'btnNext', 'btnZoomOut', 'btnZoomIn', 'btnFitToggle'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = true;
+      });
+      document.getElementById('btnPanToggle').classList.remove('active');
+      document.getElementById('btnAnnotToggle').classList.add('active');
+      document.getElementById('pageBadge').textContent = '0 / 0';
+      document.getElementById('zoomBadge').textContent = '100%';
+      syncPointerMode();
+      toast('🚪 已關閉 PDF，回到初始頁面');
+    }
+    document.getElementById('btnClosePdf').onclick = closePdfFile;
+    document.getElementById('btnClosePdfMenu').onclick = closePdfFile;
 
     renderExtDrawer();
   </script>
