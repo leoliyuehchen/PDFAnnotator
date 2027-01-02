@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>曲豆 PDF 批註器｜全能旗艦版 v6（三態圖片＋隨身碟打包）</title>
+  <title>曲豆 PDF 批註器｜全能旗艦版 v7.1（手寫筆記全能版）</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
@@ -740,6 +740,154 @@
       border-radius: 11px; padding: 11px 14px; font-size: 12.5px; line-height: 1.6; color: #FEF3C7;
     }
     .help-warn strong { color: #FACC15; display: block; font-size: 13.5px; margin-bottom: 3px; }
+
+    /* ========================================================================
+       v7 手寫筆記全能版：正片疊底螢光、護眼/黑板、遮幕/聚光燈、留白延伸、筆記頁、放大書寫框、圖章、標籤、雙頁並排
+       ======================================================================== */
+    #hlCanvas {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      z-index: 13; pointer-events: none; mix-blend-mode: multiply;
+    }
+    body.pdf-theme-warm #pdfCanvas { filter: sepia(0.24) brightness(0.97) contrast(0.98); }
+    body.pdf-theme-dark #pdfCanvas { filter: invert(0.91) hue-rotate(180deg) contrast(1.06); }
+    body.pdf-theme-dark #hlCanvas { mix-blend-mode: screen; opacity: 0.72; }
+
+    /* 雙頁並排檢視 (Split View) */
+    .stage-scroll.split-view { gap: 18px; align-items: flex-start; }
+    .split-ref-shell {
+      display: none; flex-direction: column; background: #1E293B;
+      border: 1.5px solid rgba(147,197,253,0.4); border-radius: 8px;
+      overflow: hidden; box-shadow: 0 14px 36px rgba(0,0,0,0.42); flex-shrink: 0;
+    }
+    .stage-scroll.split-view .split-ref-shell.ready { display: flex; }
+    .split-ref-head {
+      height: 32px; padding: 0 8px; background: #0F172A;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 11.5px; font-weight: 800; color: #93C5FD;
+    }
+    .split-ref-head button {
+      height: 22px; padding: 0 7px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.08); color: #fff; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .split-ref-head button:hover { background: #2563EB; }
+    #refCanvas { display: block; background: #fff; }
+    body.pdf-theme-warm #refCanvas { filter: sepia(0.24) brightness(0.97) contrast(0.98); }
+    body.pdf-theme-dark #refCanvas { filter: invert(0.91) hue-rotate(180deg) contrast(1.06); }
+
+    /* 縮圖列頂部：標籤篩選與新增筆記頁 */
+    .thumb-tools {
+      display: flex; flex-direction: column; gap: 6px;
+      padding-bottom: 8px; border-bottom: 1px solid rgba(255,255,255,0.14);
+    }
+    .thumb-filter-row { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; }
+    .tf-btn {
+      height: 24px; border-radius: 6px; border: 1px solid rgba(255,255,255,0.16);
+      background: rgba(255,255,255,0.06); color: #CBD5E1; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .tf-btn.active { background: #2563EB; color: #fff; border-color: #93C5FD; }
+    .thumb-add-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; }
+    .ta-btn {
+      height: 24px; border-radius: 6px; border: 1px solid rgba(147,197,253,0.35);
+      background: rgba(37,99,235,0.18); color: #DBEAFE; font-size: 10.5px; font-weight: 800; cursor: pointer;
+    }
+    .ta-btn:hover { background: #2563EB; color: #fff; }
+    .thumb-tag-badge {
+      font-size: 11px; cursor: pointer; padding: 1px 4px; border-radius: 4px;
+      background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.15);
+    }
+
+    /* 聚光燈與拉簾遮幕 (Curtain & Spotlight) */
+    .curtain-shade {
+      position: fixed; left: 0; right: 0; bottom: 0; top: 55%; z-index: 150;
+      background: rgba(15,23,42,0.92); backdrop-filter: blur(6px);
+      border-top: 3px solid #FACC15; display: none; flex-direction: column; align-items: center;
+    }
+    .curtain-shade.open { display: flex; }
+    .curtain-bar {
+      margin-top: -15px; padding: 4px 16px; border-radius: 999px;
+      background: #FACC15; color: #0F172A; font-size: 12px; font-weight: 900;
+      cursor: ns-resize; user-select: none; box-shadow: 0 4px 14px rgba(0,0,0,0.4);
+      display: inline-flex; align-items: center; gap: 8px;
+    }
+    .spotlight-layer {
+      position: fixed; inset: 0; top: var(--nav-h); z-index: 149;
+      pointer-events: none; display: none;
+    }
+    .spotlight-layer.open { display: block; }
+
+    /* 放大書寫框 (Zoom Window) */
+    .zoom-win {
+      position: fixed; left: 50%; bottom: 62px; transform: translateX(-50%);
+      width: min(620px, 94vw); height: 195px; z-index: 185;
+      background: #0F172A; border: 2px solid #38BDF8; border-radius: 14px;
+      box-shadow: 0 18px 46px rgba(0,0,0,0.58); display: none; flex-direction: column; overflow: hidden;
+    }
+    .zoom-win.open { display: flex; }
+    .zw-head {
+      height: 30px; background: #1E293B; padding: 0 8px;
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      font-size: 11.5px; font-weight: 900; color: #BAE6FD;
+    }
+    .zw-btns { display: flex; gap: 4px; align-items: center; }
+    .zw-btns button {
+      height: 22px; padding: 0 7px; border-radius: 5px; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.1); color: #fff; font-size: 11px; font-weight: 800; cursor: pointer; font-family: inherit;
+    }
+    .zw-btns button:hover { background: #2563EB; }
+    .zw-body { position: relative; flex: 1; background: #fff; overflow: hidden; }
+    #zwCanvas { width: 100%; height: 100%; display: block; touch-action: none; cursor: crosshair; }
+
+    /* 個人圖章／貼紙格網 (Stamps) */
+    .stamp-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+    .stamp-btn {
+      height: 34px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.08); color: #F8FAFC; font-size: 13px; font-weight: 900;
+      cursor: pointer; display: flex; align-items: center; justify-content: center; font-family: inherit;
+    }
+    .stamp-btn:hover { background: #2563EB; border-color: #93C5FD; }
+    .custom-stamp-wrap { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+    .custom-stamp-item {
+      position: relative; width: 46px; height: 46px; border-radius: 7px;
+      border: 1px solid rgba(255,255,255,0.22); background: rgba(255,255,255,0.08);
+      cursor: pointer; overflow: hidden; padding: 2px;
+    }
+    .custom-stamp-item img { width: 100%; height: 100%; object-fit: contain; display: block; }
+    .custom-stamp-del {
+      position: absolute; top: 0; right: 0; width: 14px; height: 14px; border: none;
+      background: rgba(225,29,72,0.88); color: #fff; font-size: 9px; cursor: pointer;
+    }
+
+    /* v7.1 放大書寫框簡便移動：PDF 上可直接拖曳的目標框 ＋ 視窗本體可拖曳 ＋ 右側自動推進區 */
+    .zw-target-box {
+      position: absolute; z-index: 26; display: none;
+      border: 2.5px solid #0EA5E9; border-radius: 6px;
+      background: rgba(14,165,233,0.06);
+      box-shadow: 0 0 0 1px rgba(255,255,255,0.6) inset;
+      pointer-events: none;
+    }
+    .zw-target-box.open { display: block; }
+    .zw-target-handle {
+      position: absolute; top: -22px; left: -2px; height: 22px; padding: 0 8px;
+      background: #0EA5E9; color: #fff; font-size: 11px; font-weight: 900;
+      border-radius: 6px 6px 0 0; cursor: grab; pointer-events: auto;
+      display: inline-flex; align-items: center; gap: 4px; user-select: none;
+      box-shadow: 0 -2px 8px rgba(0,0,0,0.22); white-space: nowrap; touch-action: none;
+    }
+    .zw-target-handle:active { cursor: grabbing; background: #0284C7; }
+    .zw-target-resize {
+      position: absolute; right: -5px; bottom: -5px; width: 14px; height: 14px;
+      background: #0EA5E9; border: 2px solid #fff; border-radius: 50%;
+      cursor: nwse-resize; pointer-events: auto; touch-action: none;
+    }
+    .zw-head { cursor: grab; user-select: none; touch-action: none; }
+    .zw-head:active { cursor: grabbing; }
+    .zw-advance-zone {
+      position: absolute; top: 0; right: 0; bottom: 0; width: 18%;
+      background: rgba(56,189,248,0.14); border-left: 1.5px dashed rgba(14,165,233,0.55);
+      pointer-events: none; display: flex; align-items: flex-end; justify-content: center;
+      padding-bottom: 4px; font-size: 10px; font-weight: 800; color: #0284C7;
+    }
+    .zw-advance-zone.off { display: none; }
   </style>
 </head>
 <body>
@@ -754,7 +902,11 @@
       <button class="tb-btn active" id="btnAnnotToggle" disabled>✏️ <span class="fp-lbl">批註</span></button>
       <button class="tb-btn" id="btnPanToggle" disabled title="移動模式：拖曳 PDF 並開啟四向移動盤（也可按住 Space 或中鍵拖曳）">👆 <span class="fp-lbl">移動</span></button>
       <button class="tb-btn tb-hide-sm" id="btnStylusOnly" title="僅觸控筆書寫（開啟後手指滑動畫面、防手掌誤觸）">🖊️ 僅筆</button>
-      <button class="tb-btn tb-hide-sm" id="btnInsertMenu" disabled title="插入空白表格、十字坐標軸或圖片">➕ 插入 ▾</button>
+      <button class="tb-btn tb-hide-sm" id="btnThemeCycle" title="切換紙張模式：原色 → 暖黃護眼 → 黑板反白">☀️ 原色</button>
+      <button class="tb-btn tb-hide-sm" id="btnCurtainCycle" title="切換教學遮幕：關閉 → 拉簾遮幕 → 圓形聚光燈">🎭 遮幕</button>
+      <button class="tb-btn tb-hide-sm" id="btnZoomWin" disabled title="開啟放大書寫框（適合平板／手機寫細字）">🔍 放大寫</button>
+      <button class="tb-btn tb-hide-sm" id="btnSplitView" disabled title="切換雙頁並排檢視（左參考頁、右批註頁）">📖 雙頁</button>
+      <button class="tb-btn tb-hide-sm" id="btnInsertMenu" disabled title="插入表格、坐標、圖章、留白延伸或截圖">➕ 插入 ▾</button>
       <button class="tb-btn tb-hide-sm" id="btnWbToggle" title="開啟／關閉浮動草稿白板">📝 白板</button>
       <button class="tb-btn tb-hide-sm" id="btnCalcToggle" title="開啟／關閉科學計算機">🧮 計算機</button>
       <button class="tb-btn tb-hide-sm" id="btnHelp" title="查看操作說明與快捷鍵 (?)">❓ 說明</button>
@@ -769,6 +921,9 @@
     <button class="tb-btn" id="mBtnInsert">➕ 插入表格／坐標／圖片</button>
     <button class="tb-btn" id="mBtnWb">📝 浮動計算白板</button>
     <button class="tb-btn" id="mBtnCalc">🧮 科學計算機</button>
+    <button class="tb-btn" id="mBtnTheme">☀️ 切換護眼／黑板模式</button>
+    <button class="tb-btn" id="mBtnCurtain">🎭 切換拉簾／聚光燈</button>
+    <button class="tb-btn" id="mBtnZoomWin">🔍 放大書寫框</button>
     <button class="tb-btn" id="mBtnHelp">❓ 操作說明</button>
   </div>
   <div class="thumb-backdrop" id="thumbBackdrop"></div>
@@ -784,9 +939,10 @@
   </div>
   <!-- Insert Dropdown (#2 & #10) -->
   <div class="drop-menu" id="insertMenu" style="right:175px;width:292px;">
-    <div class="ins-tabs">
-      <button class="sp-opt active" id="tabInsTable">📊 空白表格</button>
-      <button class="sp-opt" id="tabInsCoord">╋ 十字坐標</button>
+    <div class="ins-tabs" style="grid-template-columns:repeat(3,1fr)">
+      <button class="sp-opt active" id="tabInsTable">📊 表格</button>
+      <button class="sp-opt" id="tabInsCoord">╋ 坐標</button>
+      <button class="sp-opt" id="tabInsStamp">🏷️ 圖章</button>
     </div>
     <div id="insTablePane" style="display:flex;flex-direction:column;gap:7px;">
       <div style="font-size:11.5px;color:#94A3B8;display:flex;justify-content:space-between;">
@@ -826,6 +982,24 @@
       <label class="ins-row" style="cursor:pointer"><span>顯示格線</span><input type="checkbox" id="insGrid" checked /></label>
       <button class="tb-btn primary" id="btnDoInsertCoord" style="justify-content:center">插入十字坐標軸</button>
     </div>
+    <div id="insStampPane" style="display:none;flex-direction:column;gap:7px;">
+      <div class="stamp-grid" id="builtinStampGrid">
+        <button type="button" class="stamp-btn" data-stamp="✓" data-sc="#16A34A">✓</button>
+        <button type="button" class="stamp-btn" data-stamp="✗" data-sc="#E11D48">✗</button>
+        <button type="button" class="stamp-btn" data-stamp="★" data-sc="#D97706">★</button>
+        <button type="button" class="stamp-btn" data-stamp="⚠易錯" data-sc="#E11D48" style="font-size:11px">⚠易錯</button>
+        <button type="button" class="stamp-btn" data-stamp="💡重點" data-sc="#2563EB" style="font-size:11px">💡重點</button>
+        <button type="button" class="stamp-btn" data-stamp="🔥必考" data-sc="#EA580C" style="font-size:11px">🔥必考</button>
+        <button type="button" class="stamp-btn" data-stamp="👍很棒" data-sc="#0F766E" style="font-size:11px">👍很棒</button>
+        <button type="button" class="stamp-btn" data-stamp="❓疑問" data-sc="#7C3AED" style="font-size:11px">❓疑問</button>
+      </div>
+      <div style="font-size:11px;color:#94A3B8">自訂貼紙庫（選取圖片按「⭐存貼紙」即可加入）：</div>
+      <div class="custom-stamp-wrap" id="customStampWrap"></div>
+    </div>
+    <div style="border-top:1px solid rgba(255,255,255,0.14);padding-top:6px;display:grid;grid-template-columns:1fr 1fr;gap:5px;">
+      <button type="button" class="sp-opt" id="btnExtRight" title="在本頁右側延伸一塊方格筆記白邊">➡️ 右側留白延伸</button>
+      <button type="button" class="sp-opt" id="btnExtBottom" title="在本頁下方延伸一塊方格筆記白邊">⬇️ 下方留白延伸</button>
+    </div>
     <div style="border-top:1px solid rgba(255,255,255,0.14);padding-top:6px;display:flex;flex-direction:column;gap:5px;">
       <button type="button" class="tb-btn primary" id="btnStartSnip" style="justify-content:center">✂️ 區域截圖（框選 PDF 畫面）</button>
       <label class="tb-btn" style="justify-content:center">🖼️ 插入圖片／截圖檔 <input type="file" id="imgInput" class="sr-file" accept="image/*" /></label>
@@ -853,15 +1027,21 @@
     <main class="stage-scroll" id="stageScroll">
       <div class="empty-drop" id="emptyDrop">
         <h2>📄 拖曳或選擇 PDF 開始批註</h2>
-        <p>全能旗艦版 v6（三態圖片＋隨身碟打包）：支援波浪底線、可新增／調序快捷列、圈選縮放與複製貼上、<code>Ctrl+V</code> 截圖釘選浮動、浮動草稿白板、複製乾淨頁與頁面調序、四向畫面移動盤、插入空白表格與十字坐標軸。</p>
+        <p>全能旗艦版 v7.1（手寫筆記全能版）：支援波浪底線、可新增／調序快捷列、圈選縮放與複製貼上、<code>Ctrl+V</code> 截圖釘選浮動、浮動草稿白板、複製乾淨頁與頁面調序、四向畫面移動盤、插入空白表格與十字坐標軸。</p>
         <label class="tb-btn primary" style="height:42px;padding:0 20px;font-size:15px">📂 選擇 PDF 檔案 <input type="file" id="pdfInputEmpty" class="sr-file" accept=".pdf,application/pdf" /></label>
         <div class="copyright-pill">投商曲豆丘山修訂｜教學專用</div>
       </div>
+      <div class="split-ref-shell" id="splitRefShell">
+        <div class="split-ref-head"><span>📖 參考頁</span><div><button type="button" id="refPrev">←</button> <span id="refPageLbl">P.1</span> <button type="button" id="refNext">→</button></div></div>
+        <canvas id="refCanvas"></canvas>
+      </div>
       <div class="pdf-page-shell" id="pageShell">
         <canvas id="pdfCanvas"></canvas>
+        <canvas id="hlCanvas"></canvas>
         <div class="pdf-text-layer" id="textLayer"></div>
         <canvas id="inkCanvas" class="active"></canvas>
         <div class="sticky-layer" id="stickyLayer"></div>
+        <div class="zw-target-box" id="zwTargetBox"><div class="zw-target-handle" id="zwTargetHandle" title="按住拖曳移動放大書寫區">✥ 拖曳放大區</div><div class="zw-target-resize" id="zwTargetResize" title="拖曳調整放大區大小"></div></div>
         <div class="snip-overlay" id="snipOverlay">
           <div class="snip-rect" id="snipRect"></div>
           <div class="snip-bar" id="snipBar">
@@ -876,6 +1056,7 @@
           <button type="button" id="selCopyBtn" title="複製 (Ctrl+C)">📋 複製</button>
           <button type="button" id="selPinBtn" style="display:none" title="轉為釘選浮動視窗（捲動固定、筆跡在下方）">📌 釘選</button>
           <button type="button" id="selStickyBtn" style="display:none" title="轉為 PDF 便利貼（固定於頁面、可翻起看背面）">🗒️ 便利貼</button>
+          <button type="button" id="selSaveStampBtn" style="display:none" title="存入個人貼紙庫（跨 PDF 重複使用）">⭐ 存貼紙</button>
           <button type="button" id="selDelBtn" class="danger" title="刪除 (Delete)">🗑️ 刪除</button>
         </div>
       </div>
@@ -1028,8 +1209,34 @@
           <div class="help-box"><strong>〰 多樣態底線、選取縮放與白板</strong><code>🖍 螢光</code> 支援實／虛／波浪／雙底線；選取模式可套索多選、四角方塊縮放、雙擊文字編輯。<code>📝 白板</code> 與 <code>🧮 計算機</code> 未釘選時點外面自動收合，按 <code>📌</code> 常駐。</div>
           <div class="help-box"><strong>📊 插入工具、頁面管理與快捷鍵</strong><code>➕ 插入 ▾</code> 提供 8×8 格網插表格與坐標軸；縮圖列支援 <code>↑/↓</code> 調序與 <code>📄</code> 複製乾淨頁。<br/><kbd>Ctrl+Z</kbd> 復原｜<kbd>Ctrl+Y</kbd> 重做｜<kbd>Ctrl+C/V</kbd> 複製貼上｜<kbd>Delete</kbd> 刪除｜<kbd>?</kbd> 說明</div>
         </div>
-        <div class="help-copyright">投商曲豆丘山修訂｜曲豆 PDF 批註器 全能旗艦版 v6（三態圖片＋隨身碟打包）｜僅供教學使用</div>
+        <div class="help-copyright">投商曲豆丘山修訂｜曲豆 PDF 批註器 全能旗艦版 v7.1（手寫筆記全能版）｜僅供教學使用</div>
       </div>
+    </div>
+  </div>
+
+  <!-- 拉簾遮幕與圓形聚光燈 (v7) -->
+  <div class="curtain-shade" id="curtainShade">
+    <div class="curtain-bar" id="curtainBar">═══ 上下拖曳拉簾 ═══ <span id="curtainClose" style="cursor:pointer">✕</span></div>
+  </div>
+  <div class="spotlight-layer" id="spotlightLayer"></div>
+
+  <!-- 放大書寫框 (Zoom Window, v7.1) -->
+  <div class="zoom-win" id="zoomWin">
+    <div class="zw-head" id="zwHead" title="可按住標題列拖曳移動整個放大視窗">
+      <span>🔍 放大書寫框（可拖曳 PDF 藍框或此標題列）</span>
+      <div class="zw-btns">
+        <label style="display:inline-flex;align-items:center;gap:3px;font-size:11px;color:#BAE6FD;cursor:pointer;margin-right:2px" title="寫到右側藍色區放筆後自動右移">
+          <input type="checkbox" id="zwAutoAdv" checked /> 自動右移
+        </label>
+        <button type="button" id="zwLeft" title="左移目標框">◀</button>
+        <button type="button" id="zwRight" title="右移目標框">▶</button>
+        <button type="button" id="zwNewLine" title="換下一行">↵ 換行</button>
+        <button type="button" id="zwClose" title="關閉">✕</button>
+      </div>
+    </div>
+    <div class="zw-body">
+      <canvas id="zwCanvas"></canvas>
+      <div class="zw-advance-zone" id="zwAdvZone">自動推進▶</div>
     </div>
   </div>
 
@@ -1070,6 +1277,7 @@
       { id:'text',       icon:'🔤', sub:'文字', tool:'text',        color:'#E11D48', width:5, dashed:false, filled:false, ulStyle:'solid', configurable:true },
       { id:'ruler',      icon:'📏', sub:'直尺', tool:'ruler',       color:'#2563EB', width:4, dashed:false, filled:false, ulStyle:'solid', configurable:false, isToggle:true },
       { id:'protractor', icon:'🧭', sub:'量角器', tool:'protractor',  color:'#0F766E', width:4, dashed:false, filled:false, ulStyle:'solid', configurable:false, isToggle:true },
+      { id:'tape',       icon:'🩹', sub:'膠帶', tool:'tape',        color:'#F59E0B', width:12, dashed:false, filled:false, ulStyle:'solid', configurable:true },
       { id:'laser',      icon:'🔴', sub:'雷射', tool:'laser',       color:'#E11D48', width:4, dashed:false, filled:false, ulStyle:'solid', configurable:false },
       { id:'eraser',     icon:'🧹', sub:'橡皮', tool:'eraser',      color:'#94A3B8', width:6, dashed:false, filled:false, ulStyle:'solid', configurable:true },
       { id:'select',     icon:'✋', sub:'選取', tool:'select',      color:'#38BDF8', width:6, dashed:false, filled:false, ulStyle:'solid', configurable:false }
@@ -1079,7 +1287,7 @@
 
     function loadSlotList() {
       try {
-        const raw = localStorage.getItem('pdf_annot_slots_v4');
+        const raw = localStorage.getItem('pdf_annot_slots_v7');
         if (raw) {
           const arr = JSON.parse(raw);
           if (Array.isArray(arr) && arr.length >= 6) return arr;
@@ -1088,13 +1296,15 @@
       return JSON.parse(JSON.stringify(DEFAULT_SLOTS));
     }
     function saveSlotList() {
-      try { localStorage.setItem('pdf_annot_slots_v4', JSON.stringify(slotList)); } catch (_) {}
+      try { localStorage.setItem('pdf_annot_slots_v7', JSON.stringify(slotList)); } catch (_) {}
     }
     function getSlot(id) { return slotList.find(s => s.id === id) || slotList[0]; }
 
     const pdfCanvas = document.getElementById('pdfCanvas');
     const inkCanvas = document.getElementById('inkCanvas');
     const inkCtx = inkCanvas.getContext('2d');
+    const hlCanvas = document.getElementById('hlCanvas');
+    const hlCtx = hlCanvas.getContext('2d');
     const pageShell = document.getElementById('pageShell');
     const emptyDrop = document.getElementById('emptyDrop');
     const auxToolbar = document.getElementById('auxToolbar');
@@ -1173,6 +1383,8 @@
         document.getElementById('btnInsertMenu').disabled = false;
         document.getElementById('btnAnnotToggle').disabled = false;
         document.getElementById('btnPanToggle').disabled = false;
+        document.getElementById('btnZoomWin').disabled = false;
+        document.getElementById('btnSplitView').disabled = false;
         emptyDrop.style.display = 'none';
         pageShell.classList.add('ready');
         auxToolbar.classList.add('open');
@@ -1495,6 +1707,18 @@
         for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x * W, pts[i].y * H);
         if (st.closed) { ctx.closePath(); if (st.filled) { ctx.fillStyle = hexRgba(st.color, 0.22); ctx.fill(); } ctx.stroke(); }
         else { if (st.hover) ctx.lineTo(st.hover.x * W, st.hover.y * H); ctx.stroke(); }
+      } else if (st.tool === 'tape' && pts.length >= 2) {
+        const x1 = pts[0].x * W, y1 = pts[0].y * H, x2 = pts[1].x * W, y2 = pts[1].y * H;
+        ctx.lineCap = 'butt';
+        ctx.lineWidth = Math.max(16, (st.width || 10) * 2.2);
+        if (st.revealed) {
+          ctx.strokeStyle = hexRgba(st.color || '#F59E0B', 0.22);
+          ctx.setLineDash([6, 4]);
+        } else {
+          ctx.strokeStyle = st.color || '#F59E0B';
+          ctx.setLineDash([]);
+        }
+        ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
       } else if (pts.length) {
         ctx.beginPath(); ctx.moveTo(pts[0].x * W, pts[0].y * H);
         for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x * W, pts[i].y * H);
@@ -1506,9 +1730,11 @@
     function redrawInk() {
       const W = pdfCanvas.width || 1, H = pdfCanvas.height || 1;
       inkCtx.clearRect(0, 0, W, H);
+      hlCtx.clearRect(0, 0, W, H);
       const list = getPageStrokes();
-      list.forEach(st => drawStroke(inkCtx, st, W, H));
-      if (curStroke) drawStroke(inkCtx, curStroke, W, H);
+      const isHl = st => st && (st.tool === 'highlighter' || st.tool === 'text-highlight');
+      list.forEach(st => drawStroke(isHl(st) ? hlCtx : inkCtx, st, W, H));
+      if (curStroke) drawStroke(isHl(curStroke) ? hlCtx : inkCtx, curStroke, W, H);
       if (poly) drawStroke(inkCtx, poly, W, H);
       if (tool === 'select' && selIndices.length > 0) {
         drawSelectionBox(inkCtx, list, selIndices, W, H);
@@ -1539,6 +1765,7 @@
       const isSingleImg = indices.length === 1 && list[indices[0]] && list[indices[0]].tool === 'image';
       selPinBtn.style.display = isSingleImg ? 'inline-flex' : 'none';
       document.getElementById('selStickyBtn').style.display = isSingleImg ? 'inline-flex' : 'none';
+      document.getElementById('selSaveStampBtn').style.display = isSingleImg ? 'inline-flex' : 'none';
       selBar.classList.add('open');
       selBar.style.left = Math.max(6, Math.min(W - 190, b.minX)) + 'px';
       selBar.style.top = Math.max(6, b.minY - 40) + 'px';
@@ -2431,6 +2658,17 @@
 
       const gh = hitTestGeo(px, py, W, H, tool);
       if (gh) { inkCanvas.setPointerCapture(e.pointerId); geo.activeDrag = gh; drawing = true; return; }
+      if (tool !== 'eraser' && tool !== 'select') {
+        const list = getPageStrokes();
+        for (let i = list.length - 1; i >= 0; i--) {
+          if (list[i].tool === 'tape' && hitTestStroke(list[i], px, py, W, H, 18)) {
+            list[i].revealed = !list[i].revealed;
+            redrawInk(); autoSave();
+            toast(list[i].revealed ? '🩹 已揭開膠帶遮罩' : '🩹 已蓋回膠帶遮罩');
+            return;
+          }
+        }
+      }
 
       if (tool === 'text') {
         const inp = document.createElement('input');
@@ -2506,7 +2744,7 @@
       document.body.classList.add('is-drawing');
       if (tool === 'laser') { laser.push({ x: px, y: py, t: performance.now() }); redrawInk(); return; }
       if (tool === 'eraser') { eraseAt(px, py); return; }
-      const twoPt = ['line','arrow','circle','ellipse'].includes(tool);
+      const twoPt = ['line','arrow','circle','ellipse','tape'].includes(tool);
       let startPt = { x: nx, y: ny }; snapLock = null;
       if (tool === 'pen' || tool === 'highlighter') {
         const sn = snapToGeo(px, py, W, H, null);
@@ -2583,7 +2821,7 @@
       if (tool === 'laser') { laser.push({ x: px, y: py, t: performance.now() }); redrawInk(); return; }
       if (tool === 'eraser') { eraseAt(px, py); return; }
       if (!curStroke) return;
-      if (tool === 'line' || tool === 'arrow') curStroke.points[1] = snapShift(curStroke.points[0], px, py, W, H, e.shiftKey);
+      if (tool === 'line' || tool === 'arrow' || tool === 'tape') curStroke.points[1] = snapShift(curStroke.points[0], px, py, W, H, e.shiftKey);
       else if (tool === 'circle' || tool === 'ellipse') curStroke.points[1] = { x: nx, y: ny };
       else if (!curStroke.snapped) {
         let nextPt = { x: nx, y: ny };
@@ -2647,7 +2885,7 @@
         const fs = st.fontSize || Math.max(18, st.width * 4.5), estW = Math.max(48, (st.text || '').length * fs * 0.85);
         return px >= pts[0].x - 8 && px <= pts[0].x + estW + 8 && py >= pts[0].y - 8 && py <= pts[0].y + fs + 8;
       }
-      if ((st.tool === 'line' || st.tool === 'arrow') && pts.length >= 2) return distToSeg(px, py, pts[0].x, pts[0].y, pts[1].x, pts[1].y) <= tol;
+      if ((st.tool === 'line' || st.tool === 'arrow' || st.tool === 'tape') && pts.length >= 2) return distToSeg(px, py, pts[0].x, pts[0].y, pts[1].x, pts[1].y) <= (st.tool === 'tape' ? Math.max(tol, 18) : tol);
       if (st.tool === 'circle' && pts.length >= 2) {
         const cx = pts[0].x, cy = pts[0].y, r = Math.hypot(pts[1].x - cx, pts[1].y - cy), d = Math.hypot(px - cx, py - cy);
         return Math.abs(d - r) <= tol || (st.filled && d <= r);
@@ -2824,7 +3062,8 @@
     // ========================================================================
     const dpadWrap = document.getElementById('dpadWrap');
     
-    document.getElementById('dpadClose').onclick = () => { dpadWrap.classList.remove('open'); };
+    document.getElementById('dpadClose').onclick = () => { dpadWrap.classList.remove('open');
+      zoomWinOn = false; zoomWin.classList.remove('open'); zwTargetBox.classList.remove('open'); };
     let dpadRaf = null;
     dpadWrap.querySelectorAll('[data-dir]').forEach(btn => {
       const step = () => {
@@ -3347,6 +3586,7 @@
       document.getElementById('floatUndoRedo').classList.remove('visible');
       document.getElementById('floatPageZoom').classList.remove('visible');
       dpadWrap.classList.remove('open');
+      zoomWinOn = false; zoomWin.classList.remove('open'); zwTargetBox.classList.remove('open');
       hideSelBar();
       closePopover();
       document.getElementById('saveMenu').classList.remove('open');
@@ -3354,7 +3594,7 @@
       dockPicker.classList.remove('open');
 
       ['btnClosePdf', 'btnSaveMenu', 'btnInsertMenu', 'btnAnnotToggle', 'btnPanToggle',
-       'btnPrev', 'btnNext', 'btnZoomOut', 'btnZoomIn', 'btnFitToggle'].forEach(id => {
+       'btnPrev', 'btnNext', 'btnZoomOut', 'btnZoomIn', 'btnFitToggle', 'btnZoomWin', 'btnSplitView'].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.disabled = true;
       });
@@ -3770,6 +4010,488 @@
         await renderPage(0);
         toast('🧳 已自動還原隨身打包檔與批註');
       } catch (e) { console.error(e); }
+    })();
+
+
+    // ========================================================================
+    // v7 全能筆記引擎：護眼/黑板、遮幕/聚光燈、留白延伸、空白/方格筆記頁、放大書寫框、圖章庫、標籤篩選、雙頁並排
+    // ========================================================================
+    let thumbFilterTag = 'all';
+    const TAG_CYCLE = ['', '🔴', '⭐', '🟢'];
+    let themeIdx = 0;
+    const THEMES = [
+      { cls: '', label: '☀️ 原色' },
+      { cls: 'pdf-theme-warm', label: '📜 護眼' },
+      { cls: 'pdf-theme-dark', label: '⬛ 黑板' }
+    ];
+    let curtainMode = 0; // 0: off, 1: curtain, 2: spotlight
+    let splitViewOn = false, refPageIdx = 0;
+    let zoomWinOn = false;
+    const zwBox = { x: 0.08, y: 0.15, w: 0.34, h: 0.12 };
+
+    // --- 1. 護眼／黑板反白切換 ---
+    function cyclePdfTheme() {
+      THEMES.forEach(t => { if (t.cls) document.body.classList.remove(t.cls); });
+      themeIdx = (themeIdx + 1) % THEMES.length;
+      if (THEMES[themeIdx].cls) document.body.classList.add(THEMES[themeIdx].cls);
+      document.getElementById('btnThemeCycle').textContent = THEMES[themeIdx].label;
+      toast('已切換紙張模式：' + THEMES[themeIdx].label);
+    }
+    document.getElementById('btnThemeCycle').onclick = cyclePdfTheme;
+    document.getElementById('mBtnTheme').onclick = () => { cyclePdfTheme(); mobileToolsMenu.classList.remove('open'); };
+
+    // --- 2. 教學拉簾與圓形聚光燈 ---
+    const curtainShade = document.getElementById('curtainShade');
+    const curtainBar = document.getElementById('curtainBar');
+    const spotlightLayer = document.getElementById('spotlightLayer');
+    function updateCurtainUI() {
+      curtainShade.classList.toggle('open', curtainMode === 1);
+      spotlightLayer.classList.toggle('open', curtainMode === 2);
+      const btn = document.getElementById('btnCurtainCycle');
+      btn.textContent = ['🎭 遮幕', '🎭 拉簾', '🔦 聚光'][curtainMode];
+      btn.classList.toggle('active', curtainMode > 0);
+    }
+    function cycleCurtainMode() {
+      curtainMode = (curtainMode + 1) % 3;
+      updateCurtainUI();
+      toast(['已關閉教學遮幕', '🎭 拉簾遮幕已開啟（拖曳黃色把手上下移動）', '🔦 圓形聚光燈已開啟（跟隨游標聚焦）'][curtainMode]);
+    }
+    document.getElementById('btnCurtainCycle').onclick = cycleCurtainMode;
+    document.getElementById('mBtnCurtain').onclick = () => { cycleCurtainMode(); mobileToolsMenu.classList.remove('open'); };
+    document.getElementById('curtainClose').onclick = (e) => { e.stopPropagation(); curtainMode = 0; updateCurtainUI(); };
+    (() => {
+      let drag = false;
+      curtainBar.onpointerdown = (e) => { if (e.target.id === 'curtainClose') return; drag = true; curtainBar.setPointerCapture(e.pointerId); };
+      curtainBar.onpointermove = (e) => {
+        if (!drag) return;
+        const y = Math.max(70, Math.min(window.innerHeight - 40, e.clientY));
+        curtainShade.style.top = y + 'px';
+      };
+      curtainBar.onpointerup = () => { drag = false; };
+      window.addEventListener('pointermove', (e) => {
+        if (curtainMode !== 2) return;
+        const y = e.clientY - 56;
+        spotlightLayer.style.background = `radial-gradient(circle 135px at ${e.clientX}px ${y}px, transparent 0%, rgba(15,23,42,0.82) 100%)`;
+      });
+    })();
+
+    // --- 3. 空白／方格／橫線筆記頁 ＋ 頁面留白延伸（覆寫 renderPage 與 renderThumbnails）---
+    function drawNotePaperBg(ctx, w, h, type, offsetX = 0, offsetY = 0) {
+      ctx.save();
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(offsetX, offsetY, w, h);
+      if (type === 'grid') {
+        ctx.strokeStyle = 'rgba(148,163,184,0.38)'; ctx.lineWidth = 1;
+        const step = 28;
+        for (let x = offsetX; x <= offsetX + w; x += step) { ctx.beginPath(); ctx.moveTo(x, offsetY); ctx.lineTo(x, offsetY + h); ctx.stroke(); }
+        for (let y = offsetY; y <= offsetY + h; y += step) { ctx.beginPath(); ctx.moveTo(offsetX, y); ctx.lineTo(offsetX + w, y); ctx.stroke(); }
+      } else if (type === 'lined') {
+        ctx.strokeStyle = 'rgba(148,163,184,0.45)'; ctx.lineWidth = 1;
+        for (let y = offsetY + 36; y <= offsetY + h; y += 32) { ctx.beginPath(); ctx.moveTo(offsetX + 16, y); ctx.lineTo(offsetX + w - 16, y); ctx.stroke(); }
+      }
+      ctx.restore();
+    }
+
+    async function insertBlankNotePage(blankType) {
+      if (!pdfDoc) return toast('請先開啟 PDF 檔案');
+      const newMeta = { id: 'note_' + Date.now(), pdfPage: null, blankType, tag: '' };
+      pagesMeta.splice(curIdx + 1, 0, newMeta);
+      strokesByPage[newMeta.id] = [];
+      curIdx = curIdx + 1;
+      autoSave(); await renderThumbnails(); await renderPage(curIdx);
+      toast('📝 已插入' + ({ blank: '空白', grid: '方格', lined: '橫線' }[blankType] || '') + '筆記頁');
+    }
+
+    document.getElementById('btnExtRight').onclick = async () => {
+      if (!pdfDoc || !pagesMeta[curIdx]) return;
+      pagesMeta[curIdx].extRight = pagesMeta[curIdx].extRight ? 0 : 280;
+      insertMenu.classList.remove('open');
+      autoSave(); await renderPage(curIdx);
+      toast(pagesMeta[curIdx].extRight ? '➡️ 已開啟本頁右側方格延伸筆記區' : '已關閉右側延伸筆記區');
+    };
+    document.getElementById('btnExtBottom').onclick = async () => {
+      if (!pdfDoc || !pagesMeta[curIdx]) return;
+      pagesMeta[curIdx].extBottom = pagesMeta[curIdx].extBottom ? 0 : 280;
+      insertMenu.classList.remove('open');
+      autoSave(); await renderPage(curIdx);
+      toast(pagesMeta[curIdx].extBottom ? '⬇️ 已開啟本頁下方方格延伸筆記區' : '已關閉下方延伸筆記區');
+    };
+
+    // 覆寫 renderPage 以支援虛擬筆記頁、留白延伸與 #hlCanvas 正片疊底層
+    renderPage = async function(idx) {
+      if (!pdfDoc || !pagesMeta.length) return;
+      curIdx = Math.max(0, Math.min(pagesMeta.length - 1, idx));
+      const meta = pagesMeta[curIdx];
+      let baseW = Math.round(595 * zoom), baseH = Math.round(842 * zoom);
+      let page = null, vp = null;
+      if (meta.pdfPage) {
+        page = await pdfDoc.getPage(meta.pdfPage);
+        vp = page.getViewport({ scale: zoom });
+        baseW = Math.round(vp.width); baseH = Math.round(vp.height);
+      }
+      const extR = Math.round((meta.extRight || 0) * zoom);
+      const extB = Math.round((meta.extBottom || 0) * zoom);
+      const totalW = baseW + extR, totalH = baseH + extB;
+
+      pdfCanvas.width = totalW; pdfCanvas.height = totalH;
+      const pctx = pdfCanvas.getContext('2d');
+      pctx.fillStyle = '#FFFFFF'; pctx.fillRect(0, 0, totalW, totalH);
+      if (page && vp) {
+        await page.render({ canvasContext: pctx, viewport: vp }).promise;
+      } else {
+        drawNotePaperBg(pctx, baseW, baseH, meta.blankType || 'grid', 0, 0);
+      }
+      if (extR > 0) {
+        drawNotePaperBg(pctx, extR, totalH, 'grid', baseW, 0);
+        pctx.strokeStyle = '#94A3B8'; pctx.setLineDash([6, 4]);
+        pctx.beginPath(); pctx.moveTo(baseW, 0); pctx.lineTo(baseW, totalH); pctx.stroke(); pctx.setLineDash([]);
+      }
+      if (extB > 0) {
+        drawNotePaperBg(pctx, totalW, extB, 'grid', 0, baseH);
+        pctx.strokeStyle = '#94A3B8'; pctx.setLineDash([6, 4]);
+        pctx.beginPath(); pctx.moveTo(0, baseH); pctx.lineTo(totalW, baseH); pctx.stroke(); pctx.setLineDash([]);
+      }
+
+      const dpr = window.devicePixelRatio || 1;
+      [inkCanvas, hlCanvas].forEach(cv => {
+        cv.style.width = totalW + 'px'; cv.style.height = totalH + 'px';
+        cv.width = Math.floor(totalW * dpr); cv.height = Math.floor(totalH * dpr);
+      });
+      inkCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      hlCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      document.getElementById('pageBadge').textContent = `${curIdx + 1} / ${pagesMeta.length}`;
+      document.getElementById('zoomBadge').textContent = `${Math.round(zoom * 100)}%`;
+      document.getElementById('btnPrev').disabled = curIdx <= 0;
+      document.getElementById('btnNext').disabled = curIdx >= pagesMeta.length - 1;
+      document.getElementById('btnZoomOut').disabled = false;
+      document.getElementById('btnZoomIn').disabled = false;
+      document.getElementById('btnFitToggle').disabled = false;
+      document.querySelectorAll('.thumb-item').forEach(el => el.classList.toggle('active', Number(el.dataset.pidx) === curIdx));
+      poly = null; selIndices = []; lassoPts = null; hideSelBar();
+      if (page && vp) await renderPdfTextLayer(page, vp);
+      else textLayerEl.innerHTML = '';
+      redrawInk();
+      renderStickies();
+      if (zoomWinOn) redrawZoomWin();
+    };
+
+    // 覆寫 renderThumbnails 加入書籤色標篩選與新增筆記頁按鈕
+    renderThumbnails = async function() {
+      const host = document.getElementById('thumbSidebar');
+      host.innerHTML = `
+        <div class="thumb-tools">
+          <div class="thumb-filter-row">
+            <button type="button" class="tf-btn ${thumbFilterTag === 'all' ? 'active' : ''}" data-tf="all">全部</button>
+            <button type="button" class="tf-btn ${thumbFilterTag === '🔴' ? 'active' : ''}" data-tf="🔴">🔴</button>
+            <button type="button" class="tf-btn ${thumbFilterTag === '⭐' ? 'active' : ''}" data-tf="⭐">⭐</button>
+            <button type="button" class="tf-btn ${thumbFilterTag === '🟢' ? 'active' : ''}" data-tf="🟢">🟢</button>
+          </div>
+          <div class="thumb-add-row">
+            <button type="button" class="ta-btn" data-addnote="blank">+空白</button>
+            <button type="button" class="ta-btn" data-addnote="grid">+方格</button>
+            <button type="button" class="ta-btn" data-addnote="lined">+橫線</button>
+          </div>
+        </div>`;
+      host.querySelectorAll('[data-tf]').forEach(b => b.onclick = () => { thumbFilterTag = b.dataset.tf; renderThumbnails(); });
+      host.querySelectorAll('[data-addnote]').forEach(b => b.onclick = () => insertBlankNotePage(b.dataset.addnote));
+
+      for (let i = 0; i < pagesMeta.length; i++) {
+        const meta = pagesMeta[i];
+        if (thumbFilterTag !== 'all' && meta.tag !== thumbFilterTag) continue;
+        const item = document.createElement('div');
+        item.className = 'thumb-item' + (i === curIdx ? ' active' : '');
+        item.dataset.pidx = i;
+        const c = document.createElement('canvas');
+        if (meta.pdfPage) {
+          const page = await pdfDoc.getPage(meta.pdfPage);
+          const vp = page.getViewport({ scale: 0.21 });
+          c.width = vp.width; c.height = vp.height;
+          await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
+        } else {
+          c.width = 125; c.height = 176;
+          drawNotePaperBg(c.getContext('2d'), 125, 176, meta.blankType || 'grid', 0, 0);
+        }
+        const foot = document.createElement('div'); foot.className = 'thumb-foot';
+        const lbl = document.createElement('span'); lbl.className = 'thumb-label';
+        lbl.textContent = `P.${i + 1}` + (meta.pdfPage ? (meta.isCopy ? '(複)' : '') : '(筆)');
+        const tagBtn = document.createElement('button');
+        tagBtn.type = 'button'; tagBtn.className = 'thumb-tag-badge';
+        tagBtn.textContent = meta.tag || '🏷️';
+        tagBtn.title = '切換頁籤：無 → 🔴魔王 → ⭐必考 → 🟢完成';
+        tagBtn.onclick = (e) => {
+          e.stopPropagation();
+          const curT = TAG_CYCLE.indexOf(meta.tag || '');
+          meta.tag = TAG_CYCLE[(curT + 1) % TAG_CYCLE.length];
+          autoSave(); renderThumbnails();
+        };
+        const acts = document.createElement('div'); acts.className = 'thumb-acts';
+        acts.innerHTML = `
+          <button type="button" class="thumb-act" data-act="up" title="往前移">↑</button>
+          <button type="button" class="thumb-act" data-act="down" title="往後移">↓</button>
+          <button type="button" class="thumb-act" data-act="dup" title="複製乾淨頁">📄</button>
+          ${pagesMeta.length > 1 ? '<button type="button" class="thumb-act del" data-act="del" title="刪除此頁">✕</button>' : ''}`;
+        acts.querySelectorAll('.thumb-act').forEach(btn => {
+          btn.onclick = async (e) => {
+            e.stopPropagation();
+            const act = btn.dataset.act;
+            if (act === 'up' && i > 0) {
+              [pagesMeta[i - 1], pagesMeta[i]] = [pagesMeta[i], pagesMeta[i - 1]];
+              if (curIdx === i) curIdx = i - 1; else if (curIdx === i - 1) curIdx = i;
+              autoSave(); await renderThumbnails(); await renderPage(curIdx);
+            } else if (act === 'down' && i < pagesMeta.length - 1) {
+              [pagesMeta[i + 1], pagesMeta[i]] = [pagesMeta[i], pagesMeta[i + 1]];
+              if (curIdx === i) curIdx = i + 1; else if (curIdx === i + 1) curIdx = i;
+              autoSave(); await renderThumbnails(); await renderPage(curIdx);
+            } else if (act === 'dup') {
+              await duplicateCleanPage(i);
+            } else if (act === 'del' && pagesMeta.length > 1) {
+              pagesMeta.splice(i, 1);
+              curIdx = Math.min(curIdx, pagesMeta.length - 1);
+              autoSave(); await renderThumbnails(); await renderPage(curIdx);
+              toast('🗑️ 已移除該頁面');
+            }
+          };
+        });
+        foot.append(lbl, tagBtn, acts);
+        item.append(c, foot);
+        item.onclick = () => { renderPage(i); if (window.innerWidth < 1024) setThumbsCollapsed(true); };
+        host.appendChild(item);
+      }
+    };
+
+    // --- 4. 個人圖章／貼紙庫 (Stamps) ---
+    function loadCustomStamps() {
+      try { return JSON.parse(localStorage.getItem('qudou_custom_stamps_v7') || '[]'); } catch (_) { return []; }
+    }
+    let customStamps = loadCustomStamps();
+    function saveCustomStamps() {
+      try { localStorage.setItem('qudou_custom_stamps_v7', JSON.stringify(customStamps)); } catch (_) {}
+    }
+    function renderCustomStamps() {
+      const wrap = document.getElementById('customStampWrap');
+      wrap.innerHTML = '';
+      if (!customStamps.length) { wrap.innerHTML = '<span style="font-size:11px;color:#64748B">尚無自訂貼紙</span>'; return; }
+      customStamps.forEach((url, i) => {
+        const d = document.createElement('div'); d.className = 'custom-stamp-item';
+        d.innerHTML = `<img src="${url}" /><button type="button" class="custom-stamp-del" title="刪除">✕</button>`;
+        d.onclick = (e) => { if (e.target.closest('.custom-stamp-del')) return; insertImageToPage(url); insertMenu.classList.remove('open'); };
+        d.querySelector('.custom-stamp-del').onclick = (e) => { e.stopPropagation(); customStamps.splice(i, 1); saveCustomStamps(); renderCustomStamps(); };
+        wrap.appendChild(d);
+      });
+    }
+    document.getElementById('tabInsStamp').onclick = (e) => {
+      e.target.classList.add('active');
+      document.getElementById('tabInsTable').classList.remove('active');
+      document.getElementById('tabInsCoord').classList.remove('active');
+      document.getElementById('insTablePane').style.display = 'none';
+      document.getElementById('insCoordPane').style.display = 'none';
+      document.getElementById('insStampPane').style.display = 'flex';
+      renderCustomStamps();
+    };
+    const origTabTable = document.getElementById('tabInsTable').onclick;
+    document.getElementById('tabInsTable').onclick = (e) => {
+      document.getElementById('tabInsStamp').classList.remove('active');
+      document.getElementById('insStampPane').style.display = 'none';
+      origTabTable(e);
+    };
+    const origTabCoord = document.getElementById('tabInsCoord').onclick;
+    document.getElementById('tabInsCoord').onclick = (e) => {
+      document.getElementById('tabInsStamp').classList.remove('active');
+      document.getElementById('insStampPane').style.display = 'none';
+      origTabCoord(e);
+    };
+    document.getElementById('builtinStampGrid').querySelectorAll('.stamp-btn').forEach(btn => {
+      btn.onclick = () => {
+        if (!pdfDoc) return toast('請先開啟 PDF');
+        const list = getPageStrokes();
+        list.push({ tool: 'text', color: btn.dataset.sc || '#E11D48', width: 7, fontSize: 30, text: btn.dataset.stamp, points: [{ x: 0.42, y: 0.35 }] });
+        setTool('select'); selIndices = [list.length - 1];
+        insertMenu.classList.remove('open'); redrawInk(); autoSave();
+        toast('🏷️ 已蓋上圖章：' + btn.dataset.stamp);
+      };
+    });
+    document.getElementById('selSaveStampBtn').onclick = () => {
+      const list = getPageStrokes();
+      if (selIndices.length !== 1 || !list[selIndices[0]] || list[selIndices[0]].tool !== 'image') return;
+      customStamps.unshift(list[selIndices[0]].dataUrl);
+      if (customStamps.length > 12) customStamps.pop();
+      saveCustomStamps(); renderCustomStamps();
+      toast('⭐ 已存入個人貼紙庫（可跨 PDF 重複使用）');
+    };
+
+    // --- 5. 雙頁並排檢視 (Split View) ---
+    const splitRefShell = document.getElementById('splitRefShell');
+    const refCanvas = document.getElementById('refCanvas');
+    async function renderRefPage(idx) {
+      if (!pdfDoc || !pagesMeta.length) return;
+      refPageIdx = Math.max(0, Math.min(pagesMeta.length - 1, idx));
+      const meta = pagesMeta[refPageIdx];
+      document.getElementById('refPageLbl').textContent = `P.${refPageIdx + 1}`;
+      const scale = Math.max(0.4, zoom * 0.88);
+      if (meta.pdfPage) {
+        const page = await pdfDoc.getPage(meta.pdfPage);
+        const vp = page.getViewport({ scale });
+        refCanvas.width = vp.width; refCanvas.height = vp.height;
+        await page.render({ canvasContext: refCanvas.getContext('2d'), viewport: vp }).promise;
+      } else {
+        refCanvas.width = Math.round(595 * scale); refCanvas.height = Math.round(842 * scale);
+        drawNotePaperBg(refCanvas.getContext('2d'), refCanvas.width, refCanvas.height, meta.blankType || 'grid', 0, 0);
+      }
+      splitRefShell.classList.add('ready');
+    }
+    document.getElementById('btnSplitView').onclick = async () => {
+      if (!pdfDoc) return;
+      splitViewOn = !splitViewOn;
+      document.getElementById('btnSplitView').classList.toggle('active', splitViewOn);
+      stageScroll.classList.toggle('split-view', splitViewOn);
+      if (splitViewOn) { await renderRefPage(Math.max(0, curIdx - 1)); toast('📖 已開啟雙頁並排檢視'); }
+      else { splitRefShell.classList.remove('ready'); toast('已關閉雙頁並排'); }
+    };
+    document.getElementById('refPrev').onclick = () => renderRefPage(refPageIdx - 1);
+    document.getElementById('refNext').onclick = () => renderRefPage(refPageIdx + 1);
+
+    // --- 6. 放大書寫框 (Zoom Window v7.1：PDF藍框直接拖曳＋視窗本體可拖曳＋寫到右側自動推進) ---
+    const zoomWin = document.getElementById('zoomWin');
+    const zwHead = document.getElementById('zwHead');
+    const zwCanvas = document.getElementById('zwCanvas');
+    const zwCtx = zwCanvas.getContext('2d');
+    const zwTargetBox = document.getElementById('zwTargetBox');
+    const zwTargetHandle = document.getElementById('zwTargetHandle');
+    const zwTargetResize = document.getElementById('zwTargetResize');
+    const zwAutoAdv = document.getElementById('zwAutoAdv');
+    const zwAdvZone = document.getElementById('zwAdvZone');
+
+    zwAutoAdv.onchange = () => zwAdvZone.classList.toggle('off', !zwAutoAdv.checked);
+
+    function syncZwTargetBox() {
+      zwTargetBox.classList.toggle('open', zoomWinOn && Boolean(pdfDoc));
+      if (!zoomWinOn || !pdfDoc) return;
+      const W = pdfCanvas.width || 1, H = pdfCanvas.height || 1;
+      zwTargetBox.style.left = (zwBox.x * W) + 'px';
+      zwTargetBox.style.top = (zwBox.y * H) + 'px';
+      zwTargetBox.style.width = (zwBox.w * W) + 'px';
+      zwTargetBox.style.height = (zwBox.h * H) + 'px';
+    }
+
+    function redrawZoomWin() {
+      syncZwTargetBox();
+      if (!zoomWinOn || !pdfDoc) return;
+      const dpr = window.devicePixelRatio || 1;
+      const cw = zwCanvas.clientWidth || 560, ch = zwCanvas.clientHeight || 160;
+      zwCanvas.width = Math.floor(cw * dpr); zwCanvas.height = Math.floor(ch * dpr);
+      zwCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      zwCtx.clearRect(0, 0, cw, ch);
+      const W = pdfCanvas.width || 1, H = pdfCanvas.height || 1;
+      const sx = zwBox.x * W, sy = zwBox.y * H, sw = zwBox.w * W, sh = zwBox.h * H;
+      zwCtx.drawImage(pdfCanvas, sx, sy, sw, sh, 0, 0, cw, ch);
+      zwCtx.drawImage(hlCanvas, sx * (hlCanvas.width / W), sy * (hlCanvas.height / H), sw * (hlCanvas.width / W), sh * (hlCanvas.height / H), 0, 0, cw, ch);
+      zwCtx.drawImage(inkCanvas, sx * (inkCanvas.width / W), sy * (inkCanvas.height / H), sw * (inkCanvas.width / W), sh * (inkCanvas.height / H), 0, 0, cw, ch);
+    }
+
+    function toggleZoomWin() {
+      if (!pdfDoc) return toast('請先開啟 PDF');
+      zoomWinOn = !zoomWinOn;
+      zoomWin.classList.toggle('open', zoomWinOn);
+      document.getElementById('btnZoomWin').classList.toggle('active', zoomWinOn);
+      syncZwTargetBox();
+      if (zoomWinOn) {
+        requestAnimationFrame(redrawZoomWin);
+        toast('🔍 可直接拖曳 PDF 上的「✥ 拖曳放大區」藍框定位');
+      }
+    }
+    document.getElementById('btnZoomWin').onclick = toggleZoomWin;
+    document.getElementById('mBtnZoomWin').onclick = () => { toggleZoomWin(); mobileToolsMenu.classList.remove('open'); };
+    document.getElementById('zwClose').onclick = toggleZoomWin;
+    document.getElementById('zwLeft').onclick = () => { zwBox.x = Math.max(0.01, zwBox.x - 0.14); redrawZoomWin(); };
+    document.getElementById('zwRight').onclick = () => { zwBox.x = Math.min(1 - zwBox.w, zwBox.x + 0.14); redrawZoomWin(); };
+    document.getElementById('zwNewLine').onclick = () => { zwBox.x = 0.06; zwBox.y = Math.min(1 - zwBox.h, zwBox.y + zwBox.h * 0.85); redrawZoomWin(); };
+
+    // 1. 直接拖曳 PDF 上的藍色目標框（把手移動 ＋ 右下圓點調大小）
+    (() => {
+      let drag = false, sx = 0, sy = 0, ox = 0, oy = 0;
+      zwTargetHandle.onpointerdown = (e) => {
+        e.stopPropagation(); drag = true; sx = e.clientX; sy = e.clientY; ox = zwBox.x; oy = zwBox.y;
+        zwTargetHandle.setPointerCapture(e.pointerId);
+      };
+      zwTargetHandle.onpointermove = (e) => {
+        if (!drag) return;
+        const W = pdfCanvas.width || 1, H = pdfCanvas.height || 1;
+        zwBox.x = Math.max(0, Math.min(1 - zwBox.w, ox + (e.clientX - sx) / W));
+        zwBox.y = Math.max(0, Math.min(1 - zwBox.h, oy + (e.clientY - sy) / H));
+        redrawZoomWin();
+      };
+      zwTargetHandle.onpointerup = () => { drag = false; };
+
+      let rzg = false, rsx = 0, rsy = 0, ow = 0, oh = 0;
+      zwTargetResize.onpointerdown = (e) => {
+        e.stopPropagation(); rzg = true; rsx = e.clientX; rsy = e.clientY; ow = zwBox.w; oh = zwBox.h;
+        zwTargetResize.setPointerCapture(e.pointerId);
+      };
+      zwTargetResize.onpointermove = (e) => {
+        if (!rzg) return;
+        const W = pdfCanvas.width || 1, H = pdfCanvas.height || 1;
+        zwBox.w = Math.max(0.14, Math.min(1 - zwBox.x, ow + (e.clientX - rsx) / W));
+        zwBox.h = Math.max(0.06, Math.min(1 - zwBox.y, oh + (e.clientY - rsy) / H));
+        redrawZoomWin();
+      };
+      zwTargetResize.onpointerup = () => { rzg = false; };
+    })();
+
+    // 2. 放大書寫框視窗本體也可按住標題列自由拖曳
+    (() => {
+      let drag = false, ox = 0, oy = 0;
+      zwHead.onpointerdown = (e) => {
+        if (e.target.closest('button') || e.target.closest('label')) return;
+        drag = true; const r = zoomWin.getBoundingClientRect();
+        ox = e.clientX - r.left; oy = e.clientY - r.top;
+        zoomWin.style.transform = 'none'; zoomWin.style.bottom = 'auto';
+        zoomWin.style.left = r.left + 'px'; zoomWin.style.top = r.top + 'px';
+        zwHead.setPointerCapture(e.pointerId);
+      };
+      zwHead.onpointermove = (e) => {
+        if (!drag) return;
+        zoomWin.style.left = Math.max(6, Math.min(window.innerWidth - 120, e.clientX - ox)) + 'px';
+        zoomWin.style.top = Math.max(58, Math.min(window.innerHeight - 60, e.clientY - oy)) + 'px';
+      };
+      zwHead.onpointerup = () => { drag = false; };
+    })();
+
+    // 3. 在放大書寫框內書寫 ＋ 寫到右側自動推進
+    (() => {
+      let zwDraw = false, zwStroke = null, maxRelX = 0;
+      zwCanvas.onpointerdown = (e) => {
+        if (!pdfDoc) return;
+        const r = zwCanvas.getBoundingClientRect();
+        const relX = (e.clientX - r.left) / r.width, relY = (e.clientY - r.top) / r.height;
+        maxRelX = relX;
+        const nx = zwBox.x + relX * zwBox.w, ny = zwBox.y + relY * zwBox.h;
+        zwCanvas.setPointerCapture(e.pointerId); zwDraw = true;
+        zwStroke = { tool: (tool === 'highlighter' ? 'highlighter' : 'pen'), color, width: Math.max(2, width * 0.7), dashed, filled: false, points: [{ x: nx, y: ny }] };
+        getPageStrokes().push(zwStroke);
+        redrawInk(); redrawZoomWin();
+      };
+      zwCanvas.onpointermove = (e) => {
+        if (!zwDraw || !zwStroke) return;
+        const r = zwCanvas.getBoundingClientRect();
+        const relX = (e.clientX - r.left) / r.width, relY = (e.clientY - r.top) / r.height;
+        if (relX > maxRelX) maxRelX = relX;
+        const nx = zwBox.x + relX * zwBox.w, ny = zwBox.y + relY * zwBox.h;
+        zwStroke.points.push({ x: nx, y: ny });
+        redrawInk(); redrawZoomWin();
+      };
+      zwCanvas.onpointerup = () => {
+        if (!zwDraw) return;
+        zwDraw = false; zwStroke = null; autoSave();
+        if (zwAutoAdv.checked && maxRelX >= 0.82) {
+          if (zwBox.x + zwBox.w < 0.98) {
+            zwBox.x = Math.min(1 - zwBox.w, zwBox.x + zwBox.w * 0.55);
+          } else {
+            zwBox.x = 0.06; zwBox.y = Math.min(1 - zwBox.h, zwBox.y + zwBox.h * 0.85);
+          }
+          redrawZoomWin();
+        }
+      };
     })();
 
     renderExtDrawer();
