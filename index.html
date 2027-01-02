@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>曲豆 PDF 批註器｜全能旗艦版 v7.8（課堂快捷鍵強化版）</title>
+  <title>曲豆 PDF 批註器｜全能旗艦版 v7.9（免PDF直開空白筆記版）</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
@@ -1112,6 +1112,7 @@
     <div class="tb-group">
       <button class="tb-btn" id="btnThumbs" title="開關縮圖列">📑 <span class="fp-lbl">縮圖</span></button>
       <label class="tb-btn primary" title="載入本機 PDF 檔">📂 開啟 <input type="file" id="pdfInput" class="sr-file" accept=".pdf,application/pdf" /></label>
+      <button class="tb-btn" id="btnNewBlank" title="免載入 PDF，直接開空白筆記頁">📝 <span class="fp-lbl">空白頁</span></button>
       <button class="tb-btn" id="btnClosePdf" disabled title="關閉目前 PDF 並回到初始頁面">✕</button>
       <span class="doc-name" id="docName">尚未載入 PDF</span>
     </div>
@@ -1331,8 +1332,17 @@
     <main class="stage-scroll" id="stageScroll">
       <div class="empty-drop" id="emptyDrop">
         <h2>📄 拖曳或選擇 PDF 開始批註</h2>
-        <p>全能旗艦版 v7.8（課堂快捷鍵強化版）：支援波浪底線、可新增／調序快捷列、圈選縮放與複製貼上、<code>Ctrl+V</code> 截圖釘選浮動、浮動草稿白板、複製乾淨頁與頁面調序、四向畫面移動盤、插入空白表格與十字坐標軸。</p>
-        <label class="tb-btn primary" style="height:42px;padding:0 20px;font-size:15px">📂 選擇 PDF 檔案 <input type="file" id="pdfInputEmpty" class="sr-file" accept=".pdf,application/pdf" /></label>
+        <p>全能旗艦版 v7.9（免PDF直開空白筆記版）：支援波浪底線、可新增／調序快捷列、圈選縮放與複製貼上、<code>Ctrl+V</code> 截圖釘選浮動、浮動草稿白板、複製乾淨頁與頁面調序、四向畫面移動盤、插入空白表格與十字坐標軸。</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;justify-content:center;">
+          <label class="tb-btn primary" style="height:42px;padding:0 20px;font-size:15px">📂 選擇 PDF 檔案 <input type="file" id="pdfInputEmpty" class="sr-file" accept=".pdf,application/pdf" /></label>
+          <button type="button" class="tb-btn" id="btnStartBlankEmpty" style="height:42px;padding:0 18px;font-size:15px;background:rgba(16,185,129,0.22);border-color:#34D399">📝 直接開空白頁</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:center;">
+          <button type="button" class="sp-opt" data-quickblank="blank" style="padding:0 10px">📄 空白</button>
+          <button type="button" class="sp-opt" data-quickblank="grid" style="padding:0 10px">▦ 方格</button>
+          <button type="button" class="sp-opt" data-quickblank="lined" style="padding:0 10px">☰ 橫線</button>
+          <button type="button" class="sp-opt" data-quickblank="staff" style="padding:0 10px">🎼 五線譜</button>
+        </div>
         <div class="copyright-pill">投商曲豆丘山修訂｜教學專用</div>
       </div>
 
@@ -1513,7 +1523,7 @@
             <b>Shift 組合（防誤觸新增）</b>：<kbd>Shift+G</kbd> +方格頁｜<kbd>Shift+C</kbd> +坐標｜<kbd>Shift+T</kbd> +表格｜<kbd>Shift+S</kbd> +圖章<br/>
             <b>系統與編輯</b>：<kbd>Alt+Enter</kbd> 全螢幕｜<kbd>Ctrl+滾輪</kbd> 縮放｜<kbd>Ctrl+Z/Y</kbd> 復原重做｜<kbd>Ctrl+C/V</kbd> 複製貼上｜<kbd>?</kbd> 說明</div>
         </div>
-        <div class="help-copyright">投商曲豆丘山修訂｜曲豆 PDF 批註器 全能旗艦版 v7.8（課堂快捷鍵強化版）｜僅供教學使用</div>
+        <div class="help-copyright">投商曲豆丘山修訂｜曲豆 PDF 批註器 全能旗艦版 v7.9（免PDF直開空白筆記版）｜僅供教學使用</div>
       </div>
     </div>
   </div>
@@ -3330,21 +3340,31 @@
     }
 
     document.getElementById('btnExportPdf').onclick = async () => {
-      if (!pdfBytes || !window.PDFLib) return toast('無法匯出 PDF');
+      if (!pdfDoc || !window.PDFLib) return toast('無法匯出 PDF');
       toast('⏳ 正在將批註與頁序燒錄進 PDF...');
       const incStickies = document.getElementById('chkExportStickies').checked;
-      const srcDoc = await PDFLib.PDFDocument.load(pdfBytes);
+      const srcDoc = pdfBytes ? await PDFLib.PDFDocument.load(pdfBytes) : null;
       const outDoc = await PDFLib.PDFDocument.create();
-      const copied = await outDoc.copyPages(srcDoc, pagesMeta.map(m => m.pdfPage - 1));
-      for (let i = 0; i < copied.length; i++) {
-        const page = outDoc.addPage(copied[i]);
-        const pid = pagesMeta[i].id;
+      for (let i = 0; i < pagesMeta.length; i++) {
+        const meta = pagesMeta[i];
+        let page;
+        if (meta.pdfPage && srcDoc) {
+          const [cp] = await outDoc.copyPages(srcDoc, [meta.pdfPage - 1]);
+          page = outDoc.addPage(cp);
+        } else {
+          page = outDoc.addPage([595, 842]);
+        }
+        const pid = meta.id;
         const list = strokesByPage[pid] || [];
         const stList = incStickies ? (stickiesByPage[pid] || []) : [];
-        if (!list.length && !stList.length) continue;
+        const isNote = !meta.pdfPage;
+        if (!isNote && !list.length && !stList.length) continue;
         const { width: pw, height: ph } = page.getSize();
         const off = document.createElement('canvas'); off.width = 1600; off.height = Math.round(1600 * (ph / pw));
         const octx = off.getContext('2d');
+        if (isNote) {
+          drawNotePaperBg(octx, off.width, off.height, meta.blankType || 'blank', 0, 0, meta.spacing || notePaperSpacing, off.width / pw);
+        }
         list.forEach(st => drawStroke(octx, st, off.width, off.height));
         for (const sn of stList) {
           await new Promise(res => {
@@ -3785,8 +3805,12 @@
     async function applyAutoFit(mode = fitMode, doRender = true) {
       if (!pdfDoc || !pagesMeta[curIdx]) return;
       fitMode = mode;
-      const page = await pdfDoc.getPage(pagesMeta[curIdx].pdfPage);
-      const vp1 = page.getViewport({ scale: 1 });
+      const meta = pagesMeta[curIdx];
+      let vp1 = { width: 595, height: 842 };
+      if (meta.pdfPage && pdfDoc.getPage) {
+        const page = await pdfDoc.getPage(meta.pdfPage);
+        vp1 = page.getViewport({ scale: 1 });
+      }
       const padX = window.innerWidth < 640 ? 14 : (window.innerWidth < 1024 ? 34 : 180);
       const padY = window.innerWidth < 640 ? 110 : 100;
       const availW = Math.max(240, stageScroll.clientWidth - padX);
@@ -4311,11 +4335,12 @@
     }
 
     document.getElementById('btnExportBundleHtml').onclick = async () => {
-      if (!pdfBytes || !pdfDoc) return toast('請先開啟 PDF 檔案');
+      if (!pdfDoc) return toast('請先開啟 PDF 或空白頁');
       toast('⏳ 正在打包單檔 HTML（含 PDF 與批註）...');
       const bundle = {
         fileName,
-        pdfBase64: bytesToBase64(pdfBytes),
+        pdfBase64: pdfBytes ? bytesToBase64(pdfBytes) : '',
+        isBlankSession: !pdfBytes,
         pagesMeta,
         strokesByPage,
         stickiesByPage
@@ -4336,10 +4361,13 @@
       if (!emb || !emb.textContent.trim()) return;
       try {
         const data = JSON.parse(emb.textContent);
-        if (!data.pdfBase64) return;
-        const bytes = base64ToBytes(data.pdfBase64);
-        const f = new File([bytes], data.fileName || '已打包文件.pdf', { type: 'application/pdf' });
-        await loadPdfFile(f);
+        if (data.pdfBase64) {
+          const bytes = base64ToBytes(data.pdfBase64);
+          const f = new File([bytes], data.fileName || '已打包文件.pdf', { type: 'application/pdf' });
+          await loadPdfFile(f);
+        } else if (data.isBlankSession) {
+          await startBlankNotebook('blank', data.fileName);
+        } else return;
         if (Array.isArray(data.pagesMeta) && data.pagesMeta.length) pagesMeta = data.pagesMeta;
         if (data.strokesByPage) Object.assign(strokesByPage, data.strokesByPage);
         if (data.stickiesByPage) Object.assign(stickiesByPage, data.stickiesByPage);
@@ -5369,6 +5397,48 @@
         setPanMode(!panMode);
         toast(panMode ? '👆 移動模式 (H)' : '✏️ 回到批註模式 (H)');
       }
+    });
+
+
+    // ========================================================================
+    // v7.9 免載入 PDF，直接開空白筆記頁（支援空白／方格／橫線／五線譜）
+    // ========================================================================
+    async function startBlankNotebook(blankType = 'blank', customName = '') {
+      pdfBytes = null;
+      pdfDoc = { numPages: 1, isBlankSession: true };
+      const typeNames = { blank: '空白筆記', grid: '方格筆記', lined: '橫線筆記', staff: '五線譜筆記' };
+      fileName = customName || `${typeNames[blankType] || '空白筆記'}_${formatDateTimeStamp()}.pdf`;
+      pagesMeta = [{ id: 'note_' + Date.now(), pdfPage: null, blankType, spacing: notePaperSpacing, tag: '' }];
+      curIdx = 0;
+      Object.keys(strokesByPage).forEach(k => delete strokesByPage[k]);
+      Object.keys(redoByPage).forEach(k => delete redoByPage[k]);
+      Object.keys(stickiesByPage).forEach(k => delete stickiesByPage[k]);
+      strokesByPage[pagesMeta[0].id] = [];
+
+      document.getElementById('docName').textContent = fileName;
+      ['btnSaveMenu', 'btnClosePdf', 'btnInsertMenu', 'btnAnnotToggle', 'btnPanToggle', 'btnZoomWin', 'btnSplitView'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.disabled = false;
+      });
+      emptyDrop.style.display = 'none';
+      pageShell.classList.add('ready');
+      auxToolbar.classList.add('open');
+      radialWrap.classList.add('visible');
+      document.getElementById('floatUndoRedo').classList.add('visible');
+      document.getElementById('floatPageZoom').classList.add('visible');
+
+      await applyAutoFit('width', false);
+      await renderPage(0);
+      await renderThumbnails();
+      renderExtDrawer();
+      activateSlot(slotList[0].id, false);
+      toast(`📝 已開啟${typeNames[blankType] || '空白頁'}（可於左側縮圖列隨時新增頁面）`);
+    }
+
+    document.getElementById('btnNewBlank').onclick = () => startBlankNotebook('blank');
+    document.getElementById('btnStartBlankEmpty').onclick = () => startBlankNotebook('blank');
+    document.querySelectorAll('[data-quickblank]').forEach(btn => {
+      btn.onclick = () => startBlankNotebook(btn.dataset.quickblank);
     });
 
     renderExtDrawer();
