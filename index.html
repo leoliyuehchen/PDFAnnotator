@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>曲豆 PDF 批註器｜全能旗艦版 v7.5（十字坐標智慧級距版）</title>
+  <title>曲豆 PDF 批註器｜全能旗艦版 v7.6（全螢幕＋Ctrl滾輪縮放版）</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
@@ -1090,6 +1090,7 @@
       <button class="tb-btn tb-hide-sm" id="btnToolsMenu" title="浮動計算白板、科學計算機">🧰 教具 ▾<span class="tb-dot"></span></button>
       <button class="tb-btn tb-hide-sm" id="btnInsertMenu" disabled title="插入表格、坐標、圖章、留白延伸或截圖">➕ 插入 ▾</button>
       <button class="tb-btn primary" id="btnSaveMenu" disabled>💾 <span class="fp-lbl">儲存 ▾</span></button>
+      <button class="tb-btn tb-hide-sm" id="btnFullscreen" title="切換全螢幕 (Alt+Enter)">⛶</button>
       <button class="tb-btn tb-hide-sm" id="btnHelp" title="查看操作說明與快捷鍵 (?)">❓</button>
       <button class="tb-btn tb-more-btn" id="btnMobileTools" title="更多工具">⋯</button>
     </div>
@@ -1104,6 +1105,7 @@
     <button class="tb-btn" id="mBtnTheme">☀️ 切換護眼／黑板模式</button>
     <button class="tb-btn" id="mBtnCurtain">🎭 切換拉簾／聚光燈</button>
     <button class="tb-btn" id="mBtnZoomWin">🔍 放大書寫框</button>
+    <button class="tb-btn" id="mBtnFs">⛶ 切換全螢幕</button>
     <button class="tb-btn" id="mBtnHelp">❓ 操作說明</button>
   </div>
   <div class="thumb-backdrop" id="thumbBackdrop"></div>
@@ -1128,6 +1130,7 @@
     <div class="menu-sec-title">閱讀與書寫輔助</div>
     <button type="button" class="tb-btn" id="btnSplitView" disabled style="justify-content:space-between"><span>📖 雙頁並排檢視</span><span id="lblSplitState" style="font-size:11px;color:#94A3B8">關</span></button>
     <button type="button" class="tb-btn" id="btnZoomWin" disabled style="justify-content:space-between"><span>🔍 放大書寫框</span><span id="lblZoomWinState" style="font-size:11px;color:#94A3B8">關</span></button>
+    <button type="button" class="tb-btn" id="btnViewFs" style="justify-content:space-between"><span>⛶ 切換全螢幕 (Alt+Enter)</span><span id="lblFsState" style="font-size:11px;color:#94A3B8">關</span></button>
     <div class="menu-sec-title">教學遮幕</div>
     <div class="menu-seg">
       <button type="button" class="sp-opt active" data-curtain-idx="0">關閉</button>
@@ -1293,7 +1296,7 @@
     <main class="stage-scroll" id="stageScroll">
       <div class="empty-drop" id="emptyDrop">
         <h2>📄 拖曳或選擇 PDF 開始批註</h2>
-        <p>全能旗艦版 v7.5（十字坐標智慧級距版）：支援波浪底線、可新增／調序快捷列、圈選縮放與複製貼上、<code>Ctrl+V</code> 截圖釘選浮動、浮動草稿白板、複製乾淨頁與頁面調序、四向畫面移動盤、插入空白表格與十字坐標軸。</p>
+        <p>全能旗艦版 v7.6（全螢幕＋Ctrl滾輪縮放版）：支援波浪底線、可新增／調序快捷列、圈選縮放與複製貼上、<code>Ctrl+V</code> 截圖釘選浮動、浮動草稿白板、複製乾淨頁與頁面調序、四向畫面移動盤、插入空白表格與十字坐標軸。</p>
         <label class="tb-btn primary" style="height:42px;padding:0 20px;font-size:15px">📂 選擇 PDF 檔案 <input type="file" id="pdfInputEmpty" class="sr-file" accept=".pdf,application/pdf" /></label>
         <div class="copyright-pill">投商曲豆丘山修訂｜教學專用</div>
       </div>
@@ -1470,9 +1473,9 @@
           <div class="help-box"><strong>✏️ 雙層輪盤與自訂快捷</strong>點擊左下角圓球展開雙層輪盤；快捷區支援按 <code>＋</code> 新增筆槽、拖曳換位或在 <code>▾</code> 浮層按 ◀/▶ 調整順序。<code>📏 直尺</code> 與 <code>🧭 量角器</code> 為開關模式，輪盤採 4 段輪換。</div>
           <div class="help-box"><strong>👆 移動模式、雙指縮放與防誤觸</strong>支援<strong>雙指捏合縮放／雙指拖曳平移</strong>；開啟 <code>🖊️ 僅筆</code> 後可防手掌誤觸（手指滑動畫面、觸控筆書寫）。點 <code>⊡</code> 一鍵切換符合寬度／符合整頁；按住 <kbd>Space</kbd> 可暫時平移。</div>
           <div class="help-box"><strong>〰 多樣態底線、選取縮放與白板</strong><code>🖍 螢光</code> 支援實／虛／波浪／雙底線；選取模式可套索多選、四角方塊縮放、雙擊文字編輯。<code>📝 白板</code> 與 <code>🧮 計算機</code> 未釘選時點外面自動收合，按 <code>📌</code> 常駐。</div>
-          <div class="help-box"><strong>📊 插入工具、頁面管理與快捷鍵</strong><code>➕ 插入 ▾</code> 提供 8×8 格網插表格與坐標軸；縮圖列支援 <code>↑/↓</code> 調序與 <code>📄</code> 複製乾淨頁。<br/><kbd>Ctrl+Z</kbd> 復原｜<kbd>Ctrl+Y</kbd> 重做｜<kbd>Ctrl+C/V</kbd> 複製貼上｜<kbd>Delete</kbd> 刪除｜<kbd>?</kbd> 說明</div>
+          <div class="help-box"><strong>📊 插入工具、頁面管理與快捷鍵</strong><code>➕ 插入 ▾</code> 提供 8×8 格網插表格與坐標軸；縮圖列支援 <code>↑/↓</code> 調序與 <code>📄</code> 複製乾淨頁。<br/><kbd>Ctrl+Z</kbd> 復原｜<kbd>Ctrl+Y</kbd> 重做｜<kbd>Ctrl+C/V</kbd> 複製貼上｜<kbd>Delete</kbd> 刪除｜<kbd>Alt+Enter</kbd> 全螢幕｜<kbd>Ctrl+滾輪</kbd> 縮放 PDF｜<kbd>?</kbd> 說明</div>
         </div>
-        <div class="help-copyright">投商曲豆丘山修訂｜曲豆 PDF 批註器 全能旗艦版 v7.5（十字坐標智慧級距版）｜僅供教學使用</div>
+        <div class="help-copyright">投商曲豆丘山修訂｜曲豆 PDF 批註器 全能旗艦版 v7.6（全螢幕＋Ctrl滾輪縮放版）｜僅供教學使用</div>
       </div>
     </div>
   </div>
@@ -5090,6 +5093,81 @@
     });
 
     updateCoordGridHint();
+
+
+    // ========================================================================
+    // v7.6 全螢幕切換 (Alt+Enter) ＋ Ctrl+滾輪接管 PDF 縮放
+    // ========================================================================
+    const btnFullscreen = document.getElementById('btnFullscreen');
+    const btnViewFs = document.getElementById('btnViewFs');
+    const lblFsState = document.getElementById('lblFsState');
+
+    function isFullscreenNow() {
+      return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+    function syncFullscreenUI() {
+      const fs = isFullscreenNow();
+      if (btnFullscreen) {
+        btnFullscreen.classList.toggle('active', fs);
+        btnFullscreen.textContent = fs ? '🗗' : '⛶';
+        btnFullscreen.title = fs ? '退出全螢幕 (Alt+Enter / Esc)' : '切換全螢幕 (Alt+Enter)';
+      }
+      if (lblFsState) lblFsState.textContent = fs ? '開' : '關';
+    }
+    async function toggleFullscreen() {
+      try {
+        if (!isFullscreenNow()) {
+          const el = document.documentElement;
+          if (el.requestFullscreen) await el.requestFullscreen();
+          else if (el.webkitRequestFullscreen) await el.webkitRequestFullscreen();
+          toast('⛶ 已進入全螢幕（再按 Alt+Enter 或 Esc 退出）');
+        } else {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+          toast('已退出全螢幕');
+        }
+      } catch (_) {
+        toast('⚠️ 此瀏覽器不支援網頁全螢幕（可按鍵盤 F11）');
+      }
+    }
+    if (btnFullscreen) btnFullscreen.onclick = toggleFullscreen;
+    if (btnViewFs) btnViewFs.onclick = () => { viewMenu.classList.remove('open'); toggleFullscreen(); };
+    const mBtnFs = document.getElementById('mBtnFs');
+    if (mBtnFs) mBtnFs.onclick = () => { mobileToolsMenu.classList.remove('open'); toggleFullscreen(); };
+    document.addEventListener('fullscreenchange', syncFullscreenUI);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenUI);
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName)) return;
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.key === 'Enter') {
+        e.preventDefault();
+        toggleFullscreen();
+      }
+    });
+
+    // Ctrl + 滾輪接管 PDF 縮放（主畫布縮放主頁；游標在雙頁參考區則獨立縮放參考頁）
+    let ctrlWheelMainT = null, ctrlWheelRefT = null;
+    window.addEventListener('wheel', (e) => {
+      if (!(e.ctrlKey || e.metaKey) || !pdfDoc) return;
+      const inRef = splitViewOn && splitRefBody && splitRefBody.contains(e.target);
+      const inMain = stageScroll && stageScroll.contains(e.target);
+      if (!inRef && !inMain) return;
+      e.preventDefault();
+      const delta = e.deltaY < 0 ? 0.10 : -0.10;
+      if (inRef) {
+        refFitWidth = false;
+        refZoom = Math.max(0.25, Math.min(2.5, +(refZoom + delta).toFixed(2)));
+        refZoomBadge.textContent = `${Math.round(refZoom * 100)}%`;
+        clearTimeout(ctrlWheelRefT);
+        ctrlWheelRefT = setTimeout(() => renderRefPage(refPageIdx), 50);
+      } else {
+        fitMode = 'manual';
+        zoom = Math.max(0.25, Math.min(2.5, +(zoom + delta).toFixed(2)));
+        document.getElementById('zoomBadge').textContent = `${Math.round(zoom * 100)}%`;
+        clearTimeout(ctrlWheelMainT);
+        ctrlWheelMainT = setTimeout(() => renderPage(curIdx), 50);
+      }
+    }, { passive: false });
 
     renderExtDrawer();
   </script>
