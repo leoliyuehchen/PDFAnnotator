@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>曲豆 PDF 批註器｜全能旗艦版 v7.3（獨立捲動雙頁＋分隔拉桿版）</title>
+  <title>曲豆 PDF 批註器｜全能旗艦版 v7.5（十字坐標智慧級距版）</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
@@ -1000,6 +1000,76 @@
     @media (max-width: 767px) {
       .split-ref-pane { width: 46%; min-width: 160px; }
     }
+
+    /* v7.4 筆記頁 4 鈕（含五線譜）＋ 網格/線條間距設定 */
+    .thumb-add-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 4px; }
+    .thumb-spacing-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 4px;
+      font-size: 11px; font-weight: 800; color: #CBD5E1;
+      background: rgba(15,23,42,0.55); padding: 4px 6px; border-radius: 7px;
+      border: 1px solid rgba(255,255,255,0.12);
+    }
+    .thumb-spacing-row input[type="range"] {
+      width: 68px; accent-color: #38BDF8; cursor: pointer;
+    }
+    .thumb-spacing-val {
+      min-width: 28px; text-align: right; color: #FACC15; font-variant-numeric: tabular-nums;
+    }
+
+    /* v7.5 十字方位坐標輸入 ＋ 四段智慧級距 ＋ 對稱鎖定 */
+    .coord-cross {
+      display: grid;
+      grid-template-columns: 1fr auto 1fr;
+      grid-template-rows: auto auto auto;
+      gap: 6px;
+      align-items: center;
+      justify-items: center;
+      padding: 8px 6px;
+      background: rgba(15,23,42,0.55);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px;
+    }
+    .cc-cell {
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+    }
+    .cc-lbl {
+      font-size: 10px; font-weight: 800; color: #94A3B8; letter-spacing: 0.4px;
+    }
+    .cc-spin {
+      display: inline-flex; align-items: center; gap: 2px;
+      background: #0B1120; border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 7px; padding: 2px;
+    }
+    .cc-btn {
+      width: 22px; height: 24px; border-radius: 5px; border: none;
+      background: rgba(255,255,255,0.1); color: #F8FAFC;
+      font-size: 13px; font-weight: 900; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+    }
+    .cc-btn:hover { background: #2563EB; }
+    .cc-inp {
+      width: 44px; height: 24px; border: none; background: transparent;
+      color: #FACC15; text-align: center; font-size: 12px; font-weight: 900;
+      font-family: inherit; outline: none;
+    }
+    .cc-inp::-webkit-outer-spin-button, .cc-inp::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .cc-sym-btn {
+      width: 44px; height: 44px; border-radius: 50%;
+      border: 1.5px solid rgba(147,197,253,0.4);
+      background: rgba(255,255,255,0.07); color: #CBD5E1;
+      font-size: 10.5px; font-weight: 900; cursor: pointer;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      line-height: 1.15; font-family: inherit; transition: all 0.14s ease;
+    }
+    .cc-sym-btn.active {
+      background: #2563EB; border-color: #93C5FD; color: #fff;
+      box-shadow: 0 0 12px rgba(37,99,235,0.5);
+    }
+    .coord-hint-bar {
+      font-size: 11px; font-weight: 800; color: #7DD3FC;
+      background: rgba(14,165,233,0.12); border: 1px solid rgba(56,189,248,0.28);
+      border-radius: 7px; padding: 5px 8px; text-align: center;
+    }
   </style>
 </head>
 <body>
@@ -1076,11 +1146,11 @@
   <!-- Insert Dropdown (#2 & #10) -->
   <div class="drop-menu" id="insertMenu" style="right:175px;width:292px;">
     <div class="ins-tabs" style="grid-template-columns:repeat(3,1fr)">
-      <button class="sp-opt active" id="tabInsTable">📊 表格</button>
+      <button class="sp-opt active" id="tabInsStamp">🏷️ 圖章</button>
       <button class="sp-opt" id="tabInsCoord">╋ 坐標</button>
-      <button class="sp-opt" id="tabInsStamp">🏷️ 圖章</button>
+      <button class="sp-opt" id="tabInsTable">📊 表格</button>
     </div>
-    <div id="insTablePane" style="display:flex;flex-direction:column;gap:7px;">
+    <div id="insTablePane" style="display:none;flex-direction:column;gap:7px;">
       <div style="font-size:11.5px;color:#94A3B8;display:flex;justify-content:space-between;">
         <span>點選格網快速插入</span><span id="tblGridHint" style="color:#FACC15;font-weight:900">3 × 4</span>
       </div>
@@ -1111,14 +1181,52 @@
         <button type="button" class="sp-opt" data-cpreset="-10,10,-10,10">-10 ~ 10</button>
         <button type="button" class="sp-opt" data-cpreset="0,10,0,10">第一象限</button>
       </div>
-      <div class="step-row"><span>X 最小</span><div class="step-grp"><button type="button" class="step-btn" data-step="insXMin:-5">-5</button><button type="button" class="step-btn" data-step="insXMin:-1">-1</button><input type="number" id="insXMin" class="step-val" value="-5"/><button type="button" class="step-btn" data-step="insXMin:1">+1</button><button type="button" class="step-btn" data-step="insXMin:5">+5</button></div></div>
-      <div class="step-row"><span>X 最大</span><div class="step-grp"><button type="button" class="step-btn" data-step="insXMax:-5">-5</button><button type="button" class="step-btn" data-step="insXMax:-1">-1</button><input type="number" id="insXMax" class="step-val" value="5"/><button type="button" class="step-btn" data-step="insXMax:1">+1</button><button type="button" class="step-btn" data-step="insXMax:5">+5</button></div></div>
-      <div class="step-row"><span>Y 最小</span><div class="step-grp"><button type="button" class="step-btn" data-step="insYMin:-5">-5</button><button type="button" class="step-btn" data-step="insYMin:-1">-1</button><input type="number" id="insYMin" class="step-val" value="-5"/><button type="button" class="step-btn" data-step="insYMin:1">+1</button><button type="button" class="step-btn" data-step="insYMin:5">+5</button></div></div>
-      <div class="step-row"><span>Y 最大</span><div class="step-grp"><button type="button" class="step-btn" data-step="insYMax:-5">-5</button><button type="button" class="step-btn" data-step="insYMax:-1">-1</button><input type="number" id="insYMax" class="step-val" value="5"/><button type="button" class="step-btn" data-step="insYMax:1">+1</button><button type="button" class="step-btn" data-step="insYMax:5">+5</button></div></div>
+      <div class="coord-cross">
+        <div></div>
+        <div class="cc-cell">
+          <span class="cc-lbl">Y 最大</span>
+          <div class="cc-spin">
+            <button type="button" class="cc-btn" data-cstep="insYMax:-1">−</button>
+            <input type="number" id="insYMax" class="cc-inp" value="5" min="-1000" max="1000" />
+            <button type="button" class="cc-btn" data-cstep="insYMax:1">+</button>
+          </div>
+        </div>
+        <div></div>
+
+        <div class="cc-cell">
+          <span class="cc-lbl">X 最小</span>
+          <div class="cc-spin">
+            <button type="button" class="cc-btn" data-cstep="insXMin:-1">−</button>
+            <input type="number" id="insXMin" class="cc-inp" value="-5" min="-1000" max="1000" />
+            <button type="button" class="cc-btn" data-cstep="insXMin:1">+</button>
+          </div>
+        </div>
+        <button type="button" class="cc-sym-btn active" id="btnCoordSym" title="對稱鎖定：開啟時左右／上下端點自動鏡像同步">🔗<span>對稱</span></button>
+        <div class="cc-cell">
+          <span class="cc-lbl">X 最大</span>
+          <div class="cc-spin">
+            <button type="button" class="cc-btn" data-cstep="insXMax:-1">−</button>
+            <input type="number" id="insXMax" class="cc-inp" value="5" min="-1000" max="1000" />
+            <button type="button" class="cc-btn" data-cstep="insXMax:1">+</button>
+          </div>
+        </div>
+
+        <div></div>
+        <div class="cc-cell">
+          <span class="cc-lbl">Y 最小</span>
+          <div class="cc-spin">
+            <button type="button" class="cc-btn" data-cstep="insYMin:-1">−</button>
+            <input type="number" id="insYMin" class="cc-inp" value="-5" min="-1000" max="1000" />
+            <button type="button" class="cc-btn" data-cstep="insYMin:1">+</button>
+          </div>
+        </div>
+        <div></div>
+      </div>
+      <div class="coord-hint-bar" id="coordGridHint">自動格距：X 每格 1、Y 每格 1</div>
       <label class="ins-row" style="cursor:pointer"><span>顯示格線</span><input type="checkbox" id="insGrid" checked /></label>
       <button class="tb-btn primary" id="btnDoInsertCoord" style="justify-content:center">插入十字坐標軸</button>
     </div>
-    <div id="insStampPane" style="display:none;flex-direction:column;gap:7px;">
+    <div id="insStampPane" style="display:flex;flex-direction:column;gap:7px;">
       <div class="stamp-grid" id="builtinStampGrid">
         <button type="button" class="stamp-btn" data-stamp="✓" data-sc="#16A34A">✓</button>
         <button type="button" class="stamp-btn" data-stamp="✗" data-sc="#E11D48">✗</button>
@@ -1185,7 +1293,7 @@
     <main class="stage-scroll" id="stageScroll">
       <div class="empty-drop" id="emptyDrop">
         <h2>📄 拖曳或選擇 PDF 開始批註</h2>
-        <p>全能旗艦版 v7.3（獨立捲動雙頁＋分隔拉桿版）：支援波浪底線、可新增／調序快捷列、圈選縮放與複製貼上、<code>Ctrl+V</code> 截圖釘選浮動、浮動草稿白板、複製乾淨頁與頁面調序、四向畫面移動盤、插入空白表格與十字坐標軸。</p>
+        <p>全能旗艦版 v7.5（十字坐標智慧級距版）：支援波浪底線、可新增／調序快捷列、圈選縮放與複製貼上、<code>Ctrl+V</code> 截圖釘選浮動、浮動草稿白板、複製乾淨頁與頁面調序、四向畫面移動盤、插入空白表格與十字坐標軸。</p>
         <label class="tb-btn primary" style="height:42px;padding:0 20px;font-size:15px">📂 選擇 PDF 檔案 <input type="file" id="pdfInputEmpty" class="sr-file" accept=".pdf,application/pdf" /></label>
         <div class="copyright-pill">投商曲豆丘山修訂｜教學專用</div>
       </div>
@@ -1364,7 +1472,7 @@
           <div class="help-box"><strong>〰 多樣態底線、選取縮放與白板</strong><code>🖍 螢光</code> 支援實／虛／波浪／雙底線；選取模式可套索多選、四角方塊縮放、雙擊文字編輯。<code>📝 白板</code> 與 <code>🧮 計算機</code> 未釘選時點外面自動收合，按 <code>📌</code> 常駐。</div>
           <div class="help-box"><strong>📊 插入工具、頁面管理與快捷鍵</strong><code>➕ 插入 ▾</code> 提供 8×8 格網插表格與坐標軸；縮圖列支援 <code>↑/↓</code> 調序與 <code>📄</code> 複製乾淨頁。<br/><kbd>Ctrl+Z</kbd> 復原｜<kbd>Ctrl+Y</kbd> 重做｜<kbd>Ctrl+C/V</kbd> 複製貼上｜<kbd>Delete</kbd> 刪除｜<kbd>?</kbd> 說明</div>
         </div>
-        <div class="help-copyright">投商曲豆丘山修訂｜曲豆 PDF 批註器 全能旗艦版 v7.3（獨立捲動雙頁＋分隔拉桿版）｜僅供教學使用</div>
+        <div class="help-copyright">投商曲豆丘山修訂｜曲豆 PDF 批註器 全能旗艦版 v7.5（十字坐標智慧級距版）｜僅供教學使用</div>
       </div>
     </div>
   </div>
@@ -1764,27 +1872,39 @@
         return;
       }
 
-      // #10 Cartesian Coordinate System
+      // #10 Cartesian Coordinate System (v7.5 獨立四段智慧格距: 1 / 5 / 10 / 100)
       if (st.tool === 'coord') {
         const x = st.x * W, y = st.y * H, w = st.w * W, h = st.h * H;
         const xMin = st.xMin ?? -5, xMax = st.xMax ?? 5, yMin = st.yMin ?? -5, yMax = st.yMax ?? 5;
         const xSpan = Math.max(1, xMax - xMin), ySpan = Math.max(1, yMax - yMin);
-        const pad = 18;
+        const calcAxisStep = (mn, mx) => {
+          const m = Math.max(Math.abs(mn), Math.abs(mx));
+          if (m <= 10) return 1;
+          if (m <= 40) return 5;
+          if (m <= 100) return 10;
+          return 100;
+        };
+        const stepX = st.stepX || calcAxisStep(xMin, xMax);
+        const stepY = st.stepY || calcAxisStep(yMin, yMax);
+        const pad = 22;
         const gx = x + pad, gy = y + pad, gw = Math.max(20, w - pad * 2), gh = Math.max(20, h - pad * 2);
         const toX = v => gx + ((v - xMin) / xSpan) * gw;
         const toY = v => gy + gh - ((v - yMin) / ySpan) * gh;
         const ox = Math.max(gx, Math.min(gx + gw, toX(0)));
         const oy = Math.max(gy, Math.min(gy + gh, toY(0)));
+        const startX = Math.ceil(xMin / stepX) * stepX;
+        const startY = Math.ceil(yMin / stepY) * stepY;
+
         ctx.save();
-        ctx.fillStyle = 'rgba(255,255,255,0.88)';
+        ctx.fillStyle = 'rgba(255,255,255,0.9)';
         ctx.fillRect(x, y, w, h);
         if (st.showGrid) {
           ctx.strokeStyle = 'rgba(148,163,184,0.45)';
           ctx.lineWidth = 1;
-          for (let v = Math.ceil(xMin); v <= Math.floor(xMax); v++) {
+          for (let v = startX; v <= xMax; v += stepX) {
             const px = toX(v); ctx.beginPath(); ctx.moveTo(px, gy); ctx.lineTo(px, gy + gh); ctx.stroke();
           }
-          for (let v = Math.ceil(yMin); v <= Math.floor(yMax); v++) {
+          for (let v = startY; v <= yMax; v += stepY) {
             const py = toY(v); ctx.beginPath(); ctx.moveTo(gx, py); ctx.lineTo(gx + gw, py); ctx.stroke();
           }
         }
@@ -1797,18 +1917,17 @@
         // Y axis + arrow
         ctx.beginPath(); ctx.moveTo(ox, gy + gh + 6); ctx.lineTo(ox, gy - 10); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(ox, gy - 10); ctx.lineTo(ox - 4, gy - 2); ctx.lineTo(ox + 4, gy - 2); ctx.closePath(); ctx.fill();
-        // Ticks & numbers
-        ctx.font = '700 10.5px sans-serif';
+        // Ticks & numbers (aligned to stepX / stepY)
+        ctx.font = '700 10px sans-serif';
         ctx.textAlign = 'center'; ctx.textBaseline = 'top';
-        const stepX = xSpan > 16 ? 2 : 1, stepY = ySpan > 16 ? 2 : 1;
-        for (let v = Math.ceil(xMin); v <= Math.floor(xMax); v += stepX) {
+        for (let v = startX; v <= xMax; v += stepX) {
           if (v === 0) continue;
           const px = toX(v);
           ctx.beginPath(); ctx.moveTo(px, oy - 3); ctx.lineTo(px, oy + 3); ctx.stroke();
           ctx.fillText(String(v), px, oy + 5);
         }
         ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
-        for (let v = Math.ceil(yMin); v <= Math.floor(yMax); v += stepY) {
+        for (let v = startY; v <= yMax; v += stepY) {
           if (v === 0) continue;
           const py = toY(v);
           ctx.beginPath(); ctx.moveTo(ox - 3, py); ctx.lineTo(ox + 3, py); ctx.stroke();
@@ -3085,6 +3204,8 @@
     document.getElementById('btnInsertMenu').onclick = (e) => {
       e.stopPropagation();
       document.getElementById('saveMenu').classList.remove('open');
+      viewMenu.classList.remove('open'); toolsMenu.classList.remove('open');
+      if (typeof renderCustomStamps === 'function') renderCustomStamps();
       insertMenu.classList.toggle('open');
     };
     document.getElementById('tabInsTable').onclick = (e) => {
@@ -4231,30 +4352,50 @@
     })();
 
     // --- 3. 空白／方格／橫線筆記頁 ＋ 頁面留白延伸（覆寫 renderPage 與 renderThumbnails）---
-    function drawNotePaperBg(ctx, w, h, type, offsetX = 0, offsetY = 0) {
+    let notePaperSpacing = 28; // 預設間距 (px, 基準 100%)
+
+    function drawNotePaperBg(ctx, w, h, type, offsetX = 0, offsetY = 0, spacing = notePaperSpacing, scale = 1) {
       ctx.save();
       ctx.fillStyle = '#FFFFFF';
       ctx.fillRect(offsetX, offsetY, w, h);
+      const sp = Math.max(8, (spacing || 28) * scale);
       if (type === 'grid') {
-        ctx.strokeStyle = 'rgba(148,163,184,0.38)'; ctx.lineWidth = 1;
-        const step = 28;
-        for (let x = offsetX; x <= offsetX + w; x += step) { ctx.beginPath(); ctx.moveTo(x, offsetY); ctx.lineTo(x, offsetY + h); ctx.stroke(); }
-        for (let y = offsetY; y <= offsetY + h; y += step) { ctx.beginPath(); ctx.moveTo(offsetX, y); ctx.lineTo(offsetX + w, y); ctx.stroke(); }
+        ctx.strokeStyle = 'rgba(148,163,184,0.42)'; ctx.lineWidth = Math.max(0.7, 1 * scale);
+        for (let x = offsetX; x <= offsetX + w; x += sp) { ctx.beginPath(); ctx.moveTo(x, offsetY); ctx.lineTo(x, offsetY + h); ctx.stroke(); }
+        for (let y = offsetY; y <= offsetY + h; y += sp) { ctx.beginPath(); ctx.moveTo(offsetX, y); ctx.lineTo(offsetX + w, y); ctx.stroke(); }
       } else if (type === 'lined') {
-        ctx.strokeStyle = 'rgba(148,163,184,0.45)'; ctx.lineWidth = 1;
-        for (let y = offsetY + 36; y <= offsetY + h; y += 32) { ctx.beginPath(); ctx.moveTo(offsetX + 16, y); ctx.lineTo(offsetX + w - 16, y); ctx.stroke(); }
+        ctx.strokeStyle = 'rgba(148,163,184,0.48)'; ctx.lineWidth = Math.max(0.7, 1 * scale);
+        const padX = Math.max(6, 16 * scale), startY = offsetY + Math.max(12, sp * 1.15);
+        for (let y = startY; y <= offsetY + h - 8 * scale; y += sp) {
+          ctx.beginPath(); ctx.moveTo(offsetX + padX, y); ctx.lineTo(offsetX + w - padX, y); ctx.stroke();
+        }
+      } else if (type === 'staff') {
+        // 五線譜：每組 5 條線，線距隨 spacing 調整，組距為線距的 4.5 倍
+        ctx.strokeStyle = 'rgba(51,65,85,0.62)'; ctx.lineWidth = Math.max(0.7, 1 * scale);
+        const padX = Math.max(6, 22 * scale);
+        const lineGap = Math.max(3, sp * 0.36);
+        const groupGap = lineGap * 4.8;
+        const staffH = lineGap * 4;
+        let y = offsetY + Math.max(14, lineGap * 3.5);
+        while (y + staffH <= offsetY + h - 10 * scale) {
+          for (let l = 0; l < 5; l++) {
+            const ly = y + l * lineGap;
+            ctx.beginPath(); ctx.moveTo(offsetX + padX, ly); ctx.lineTo(offsetX + w - padX, ly); ctx.stroke();
+          }
+          y += staffH + groupGap;
+        }
       }
       ctx.restore();
     }
 
     async function insertBlankNotePage(blankType) {
       if (!pdfDoc) return toast('請先開啟 PDF 檔案');
-      const newMeta = { id: 'note_' + Date.now(), pdfPage: null, blankType, tag: '' };
+      const newMeta = { id: 'note_' + Date.now(), pdfPage: null, blankType, spacing: notePaperSpacing, tag: '' };
       pagesMeta.splice(curIdx + 1, 0, newMeta);
       strokesByPage[newMeta.id] = [];
       curIdx = curIdx + 1;
       autoSave(); await renderThumbnails(); await renderPage(curIdx);
-      toast('📝 已插入' + ({ blank: '空白', grid: '方格', lined: '橫線' }[blankType] || '') + '筆記頁');
+      toast('📝 已插入' + ({ blank: '空白', grid: '方格', lined: '橫線', staff: '五線譜' }[blankType] || '') + '筆記頁');
     }
 
     document.getElementById('btnExtRight').onclick = async () => {
@@ -4294,15 +4435,15 @@
       if (page && vp) {
         await page.render({ canvasContext: pctx, viewport: vp }).promise;
       } else {
-        drawNotePaperBg(pctx, baseW, baseH, meta.blankType || 'grid', 0, 0);
+        drawNotePaperBg(pctx, baseW, baseH, meta.blankType || 'grid', 0, 0, meta.spacing || notePaperSpacing, zoom);
       }
       if (extR > 0) {
-        drawNotePaperBg(pctx, extR, totalH, 'grid', baseW, 0);
+        drawNotePaperBg(pctx, extR, totalH, 'grid', baseW, 0, meta.spacing || notePaperSpacing, zoom);
         pctx.strokeStyle = '#94A3B8'; pctx.setLineDash([6, 4]);
         pctx.beginPath(); pctx.moveTo(baseW, 0); pctx.lineTo(baseW, totalH); pctx.stroke(); pctx.setLineDash([]);
       }
       if (extB > 0) {
-        drawNotePaperBg(pctx, totalW, extB, 'grid', 0, baseH);
+        drawNotePaperBg(pctx, totalW, extB, 'grid', 0, baseH, meta.spacing || notePaperSpacing, zoom);
         pctx.strokeStyle = '#94A3B8'; pctx.setLineDash([6, 4]);
         pctx.beginPath(); pctx.moveTo(0, baseH); pctx.lineTo(totalW, baseH); pctx.stroke(); pctx.setLineDash([]);
       }
@@ -4346,10 +4487,35 @@
             <button type="button" class="ta-btn" data-addnote="blank">+空白</button>
             <button type="button" class="ta-btn" data-addnote="grid">+方格</button>
             <button type="button" class="ta-btn" data-addnote="lined">+橫線</button>
+            <button type="button" class="ta-btn" data-addnote="staff">+五線譜</button>
+          </div>
+          <div class="thumb-spacing-row" title="調整方格、橫線與五線譜的間距（若目前在筆記頁會即時套用）">
+            <span>間距</span>
+            <input type="range" id="noteSpacingSlider" min="14" max="56" step="2" value="${notePaperSpacing}" />
+            <span class="thumb-spacing-val" id="noteSpacingVal">${notePaperSpacing}</span>
           </div>
         </div>`;
       host.querySelectorAll('[data-tf]').forEach(b => b.onclick = () => { thumbFilterTag = b.dataset.tf; renderThumbnails(); });
       host.querySelectorAll('[data-addnote]').forEach(b => b.onclick = () => insertBlankNotePage(b.dataset.addnote));
+      const spSlider = host.querySelector('#noteSpacingSlider');
+      const spVal = host.querySelector('#noteSpacingVal');
+      if (spSlider) {
+        spSlider.oninput = () => {
+          notePaperSpacing = Number(spSlider.value);
+          if (spVal) spVal.textContent = String(notePaperSpacing);
+          const curM = pagesMeta[curIdx];
+          if (curM && (!curM.pdfPage || curM.extRight || curM.extBottom)) {
+            curM.spacing = notePaperSpacing;
+            renderPage(curIdx);
+          }
+        };
+        spSlider.onchange = () => {
+          const curM = pagesMeta[curIdx];
+          if (curM && (!curM.pdfPage || curM.extRight || curM.extBottom)) {
+            autoSave(); renderThumbnails();
+          }
+        };
+      }
 
       for (let i = 0; i < pagesMeta.length; i++) {
         const meta = pagesMeta[i];
@@ -4365,7 +4531,7 @@
           await page.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
         } else {
           c.width = 125; c.height = 176;
-          drawNotePaperBg(c.getContext('2d'), 125, 176, meta.blankType || 'grid', 0, 0);
+          drawNotePaperBg(c.getContext('2d'), 125, 176, meta.blankType || 'grid', 0, 0, meta.spacing || notePaperSpacing, 0.21);
         }
         const foot = document.createElement('div'); foot.className = 'thumb-foot';
         const lbl = document.createElement('span'); lbl.className = 'thumb-label';
@@ -4533,7 +4699,7 @@
         await page.render({ canvasContext: refCanvas.getContext('2d'), viewport: vp }).promise;
       } else {
         refCanvas.width = Math.round(595 * refZoom); refCanvas.height = Math.round(842 * refZoom);
-        drawNotePaperBg(refCanvas.getContext('2d'), refCanvas.width, refCanvas.height, meta.blankType || 'grid', 0, 0);
+        drawNotePaperBg(refCanvas.getContext('2d'), refCanvas.width, refCanvas.height, meta.blankType || 'grid', 0, 0, meta.spacing || notePaperSpacing, refZoom);
       }
     }
 
@@ -4826,6 +4992,104 @@
       await origNext();
       if (splitViewOn && refSyncOn) await renderRefPage(refPageIdx + delta);
     };
+
+
+    // ========================================================================
+    // v7.5 十字坐標四段智慧級距 (1 / 5 / 10 / 100) ＋ 對稱鎖定 ＋ 即時格距預覽
+    // ========================================================================
+    let coordSymOn = true;
+    const btnCoordSym = document.getElementById('btnCoordSym');
+    const coordGridHint = document.getElementById('coordGridHint');
+    const coordIds = ['insXMin', 'insXMax', 'insYMin', 'insYMax'];
+
+    function getCoordAxisStep(mn, mx) {
+      const m = Math.max(Math.abs(mn), Math.abs(mx));
+      if (m <= 10) return 1;
+      if (m <= 40) return 5;
+      if (m <= 100) return 10;
+      return 100;
+    }
+
+    function smartStepCoordVal(val, dir) {
+      // dir: +1 或 -1
+      // 分段規則：[-10,10] 步進 1；(10,40] 步進 5；(40,100] 步進 10；(100,1000] 步進 100
+      const movingOut = (val === 0) || (val > 0 && dir > 0) || (val < 0 && dir < 0);
+      const a = Math.abs(val);
+      let step = 1;
+      if (movingOut) {
+        if (a < 10) step = 1;
+        else if (a < 40) step = 5;
+        else if (a < 100) step = 10;
+        else step = 100;
+      } else {
+        if (a <= 10) step = 1;
+        else if (a <= 40) step = 5;
+        else if (a <= 100) step = 10;
+        else step = 100;
+      }
+      let next = val + dir * step;
+      return Math.max(-1000, Math.min(1000, next));
+    }
+
+    function updateCoordGridHint() {
+      const x1 = parseInt(document.getElementById('insXMin').value, 10) || 0;
+      const x2 = parseInt(document.getElementById('insXMax').value, 10) || 0;
+      const y1 = parseInt(document.getElementById('insYMin').value, 10) || 0;
+      const y2 = parseInt(document.getElementById('insYMax').value, 10) || 0;
+      const sx = getCoordAxisStep(x1, x2), sy = getCoordAxisStep(y1, y2);
+      coordGridHint.textContent = `自動格距：X 每格 ${sx}、Y 每格 ${sy}`;
+    }
+
+    function applySymmetryFrom(id) {
+      if (!coordSymOn) return;
+      const v = parseInt(document.getElementById(id).value, 10);
+      if (isNaN(v)) return;
+      const pair = { insXMin: 'insXMax', insXMax: 'insXMin', insYMin: 'insYMax', insYMax: 'insYMin' }[id];
+      if (pair) document.getElementById(pair).value = -v;
+    }
+
+    btnCoordSym.onclick = () => {
+      coordSymOn = !coordSymOn;
+      btnCoordSym.classList.toggle('active', coordSymOn);
+      toast(coordSymOn ? '🔗 已開啟對稱鎖定（兩端自動鏡像）' : '已關閉對稱鎖定（四端點獨立調整）');
+    };
+
+    document.querySelectorAll('[data-cstep]').forEach(btn => {
+      btn.onclick = () => {
+        const [id, dStr] = btn.dataset.cstep.split(':');
+        const inp = document.getElementById(id);
+        if (!inp) return;
+        const cur = parseInt(inp.value, 10) || 0;
+        inp.value = smartStepCoordVal(cur, parseInt(dStr, 10));
+        applySymmetryFrom(id);
+        updateCoordGridHint();
+      };
+    });
+
+    coordIds.forEach(id => {
+      const inp = document.getElementById(id);
+      if (inp) {
+        inp.oninput = () => { applySymmetryFrom(id); updateCoordGridHint(); };
+      }
+    });
+
+    // Override preset buttons to also sync symmetry state & update grid hint
+    document.querySelectorAll('[data-cpreset]').forEach(btn => {
+      btn.onclick = () => {
+        const [x1, x2, y1, y2] = btn.dataset.cpreset.split(',').map(Number);
+        document.getElementById('insXMin').value = x1;
+        document.getElementById('insXMax').value = x2;
+        document.getElementById('insYMin').value = y1;
+        document.getElementById('insYMax').value = y2;
+        if (x1 === 0 && y1 === 0) {
+          coordSymOn = false;
+          btnCoordSym.classList.remove('active');
+        }
+        updateCoordGridHint();
+      };
+    });
+
+    updateCoordGridHint();
 
     renderExtDrawer();
   </script>
