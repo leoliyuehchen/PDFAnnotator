@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>曲豆 PDF 批註器｜全能旗艦版 v7.6（全螢幕＋Ctrl滾輪縮放版）</title>
+  <title>曲豆 PDF 批註器｜全能旗艦版 v7.7（放大書寫框等比聯動版）</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
@@ -1070,6 +1070,41 @@
       background: rgba(14,165,233,0.12); border: 1px solid rgba(56,189,248,0.28);
       border-radius: 7px; padding: 5px 8px; text-align: center;
     }
+
+    /* v7.7 放大書寫框：等比鎖定、可調大小、5 段固定倍率切換 */
+    .zoom-win {
+      min-width: 280px; max-width: 96vw;
+      min-height: 130px; max-height: 60vh;
+    }
+    .zw-head { height: auto; min-height: 32px; padding: 4px 8px; flex-wrap: wrap; }
+    .zw-title-grp { display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+    .zw-mag-badge {
+      padding: 1px 6px; border-radius: 999px; background: rgba(56,189,248,0.22);
+      border: 1px solid #38BDF8; color: #FACC15; font-size: 11px; font-weight: 900;
+      font-variant-numeric: tabular-nums;
+    }
+    .zw-mag-pills { display: inline-flex; align-items: center; gap: 2px; }
+    .zw-mag-pill {
+      height: 21px; padding: 0 5px; border-radius: 5px;
+      border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.07);
+      color: #CBD5E1; font-size: 10.5px; font-weight: 800; cursor: pointer; font-family: inherit;
+    }
+    .zw-mag-pill:hover { background: rgba(56,189,248,0.25); color: #fff; }
+    .zw-mag-pill.active { background: #0EA5E9; border-color: #7DD3FC; color: #fff; }
+    .zw-mag-select {
+      display: none; height: 22px; border-radius: 5px;
+      border: 1px solid rgba(56,189,248,0.5); background: #0F172A; color: #FACC15;
+      font-size: 11px; font-weight: 900; padding: 0 4px; font-family: inherit;
+    }
+    .zw-resize {
+      position: absolute; right: 0; bottom: 0; width: 18px; height: 18px;
+      cursor: nwse-resize; z-index: 5; touch-action: none;
+      background: linear-gradient(135deg, transparent 50%, #38BDF8 50%);
+    }
+    @media (max-width: 639px) {
+      .zw-mag-pills, .zw-mag-badge { display: none; }
+      .zw-mag-select { display: inline-block; }
+    }
   </style>
 </head>
 <body>
@@ -1296,7 +1331,7 @@
     <main class="stage-scroll" id="stageScroll">
       <div class="empty-drop" id="emptyDrop">
         <h2>📄 拖曳或選擇 PDF 開始批註</h2>
-        <p>全能旗艦版 v7.6（全螢幕＋Ctrl滾輪縮放版）：支援波浪底線、可新增／調序快捷列、圈選縮放與複製貼上、<code>Ctrl+V</code> 截圖釘選浮動、浮動草稿白板、複製乾淨頁與頁面調序、四向畫面移動盤、插入空白表格與十字坐標軸。</p>
+        <p>全能旗艦版 v7.7（放大書寫框等比聯動版）：支援波浪底線、可新增／調序快捷列、圈選縮放與複製貼上、<code>Ctrl+V</code> 截圖釘選浮動、浮動草稿白板、複製乾淨頁與頁面調序、四向畫面移動盤、插入空白表格與十字坐標軸。</p>
         <label class="tb-btn primary" style="height:42px;padding:0 20px;font-size:15px">📂 選擇 PDF 檔案 <input type="file" id="pdfInputEmpty" class="sr-file" accept=".pdf,application/pdf" /></label>
         <div class="copyright-pill">投商曲豆丘山修訂｜教學專用</div>
       </div>
@@ -1475,7 +1510,7 @@
           <div class="help-box"><strong>〰 多樣態底線、選取縮放與白板</strong><code>🖍 螢光</code> 支援實／虛／波浪／雙底線；選取模式可套索多選、四角方塊縮放、雙擊文字編輯。<code>📝 白板</code> 與 <code>🧮 計算機</code> 未釘選時點外面自動收合，按 <code>📌</code> 常駐。</div>
           <div class="help-box"><strong>📊 插入工具、頁面管理與快捷鍵</strong><code>➕ 插入 ▾</code> 提供 8×8 格網插表格與坐標軸；縮圖列支援 <code>↑/↓</code> 調序與 <code>📄</code> 複製乾淨頁。<br/><kbd>Ctrl+Z</kbd> 復原｜<kbd>Ctrl+Y</kbd> 重做｜<kbd>Ctrl+C/V</kbd> 複製貼上｜<kbd>Delete</kbd> 刪除｜<kbd>Alt+Enter</kbd> 全螢幕｜<kbd>Ctrl+滾輪</kbd> 縮放 PDF｜<kbd>?</kbd> 說明</div>
         </div>
-        <div class="help-copyright">投商曲豆丘山修訂｜曲豆 PDF 批註器 全能旗艦版 v7.6（全螢幕＋Ctrl滾輪縮放版）｜僅供教學使用</div>
+        <div class="help-copyright">投商曲豆丘山修訂｜曲豆 PDF 批註器 全能旗艦版 v7.7（放大書寫框等比聯動版）｜僅供教學使用</div>
       </div>
     </div>
   </div>
@@ -1486,10 +1521,27 @@
   </div>
   <div class="spotlight-layer" id="spotlightLayer"></div>
 
-  <!-- 放大書寫框 (Zoom Window, v7.1) -->
+  <!-- 放大書寫框 (Zoom Window, v7.7：等比聯動＋可調大小＋5段固定倍率) -->
   <div class="zoom-win" id="zoomWin">
     <div class="zw-head" id="zwHead" title="可按住標題列拖曳移動整個放大視窗">
-      <span>🔍 放大書寫框（可拖曳 PDF 藍框或此標題列）</span>
+      <div class="zw-title-grp">
+        <span>🔍</span>
+        <span class="zw-mag-badge" id="zwMagBadge">200%</span>
+        <div class="zw-mag-pills" id="zwMagPills">
+          <button type="button" class="zw-mag-pill" data-zwmag="1.25">125%</button>
+          <button type="button" class="zw-mag-pill" data-zwmag="1.5">150%</button>
+          <button type="button" class="zw-mag-pill active" data-zwmag="2">200%</button>
+          <button type="button" class="zw-mag-pill" data-zwmag="2.5">250%</button>
+          <button type="button" class="zw-mag-pill" data-zwmag="3">300%</button>
+        </div>
+        <select class="zw-mag-select" id="zwMagSelect" title="選擇放大倍率">
+          <option value="1.25">125%</option>
+          <option value="1.5">150%</option>
+          <option value="2" selected>200%</option>
+          <option value="2.5">250%</option>
+          <option value="3">300%</option>
+        </select>
+      </div>
       <div class="zw-btns">
         <label style="display:inline-flex;align-items:center;gap:3px;font-size:11px;color:#BAE6FD;cursor:pointer;margin-right:2px" title="寫到右側藍色區放筆後自動右移">
           <input type="checkbox" id="zwAutoAdv" checked /> 自動右移
@@ -1503,6 +1555,7 @@
     <div class="zw-body">
       <canvas id="zwCanvas"></canvas>
       <div class="zw-advance-zone" id="zwAdvZone">自動推進▶</div>
+      <div class="zw-resize" id="zwResize" title="拖曳調整放大書寫框大小（維持目前倍率並同步連動藍框）"></div>
     </div>
   </div>
 
@@ -4472,7 +4525,7 @@
       else textLayerEl.innerHTML = '';
       redrawInk();
       renderStickies();
-      if (zoomWinOn) redrawZoomWin();
+      if (zoomWinOn) { syncZwBoxFromMag(); redrawZoomWin(); }
     };
 
     // 覆寫 renderThumbnails 加入書籤色標篩選與新增筆記頁按鈕
@@ -4779,7 +4832,7 @@
       splitResizer.onpointercancel = endDrag;
     })();
 
-    // --- 6. 放大書寫框 (Zoom Window v7.1：PDF藍框直接拖曳＋視窗本體可拖曳＋寫到右側自動推進) ---
+    // --- 6. 放大書寫框 (Zoom Window v7.7：三方等比聯動＋可調大小＋5段固定倍率) ---
     const zoomWin = document.getElementById('zoomWin');
     const zwHead = document.getElementById('zwHead');
     const zwCanvas = document.getElementById('zwCanvas');
@@ -4787,10 +4840,55 @@
     const zwTargetBox = document.getElementById('zwTargetBox');
     const zwTargetHandle = document.getElementById('zwTargetHandle');
     const zwTargetResize = document.getElementById('zwTargetResize');
+    const zwResize = document.getElementById('zwResize');
     const zwAutoAdv = document.getElementById('zwAutoAdv');
     const zwAdvZone = document.getElementById('zwAdvZone');
+    const zwMagBadge = document.getElementById('zwMagBadge');
+    const zwMagPills = document.getElementById('zwMagPills');
+    const zwMagSelect = document.getElementById('zwMagSelect');
+    let zwMag = 2.0; // 預設 200%
 
     zwAutoAdv.onchange = () => zwAdvZone.classList.toggle('off', !zwAutoAdv.checked);
+
+    function syncZwMagUI() {
+      const pct = Math.round(zwMag * 100);
+      zwMagBadge.textContent = pct + '%';
+      zwMagPills.querySelectorAll('.zw-mag-pill').forEach(b => {
+        b.classList.toggle('active', Math.abs(Number(b.dataset.zwmag) - zwMag) < 0.03);
+      });
+      // Sync mobile select
+      const presetVals = [1.25, 1.5, 2, 2.5, 3];
+      const match = presetVals.find(v => Math.abs(v - zwMag) < 0.03);
+      if (match !== undefined) zwMagSelect.value = String(match);
+    }
+
+    // 依「書寫框尺寸 ÷ 目前放大倍率」精準計算 PDF 藍框大小（保證 100% 同比例不變形）
+    function syncZwBoxFromMag() {
+      if (!pdfDoc) return;
+      const W = pdfCanvas.width || 1, H = pdfCanvas.height || 1;
+      const cw = zwCanvas.clientWidth || 560, ch = zwCanvas.clientHeight || 160;
+      let tw = cw / zwMag;
+      let th = ch / zwMag;
+      if (tw > W) { const s = W / tw; tw *= s; th *= s; }
+      if (th > H) { const s = H / th; tw *= s; th *= s; }
+      zwMag = Math.max(1.0, Math.min(4.0, cw / Math.max(20, tw)));
+      zwBox.w = tw / W;
+      zwBox.h = th / H;
+      zwBox.x = Math.max(0, Math.min(1 - zwBox.w, zwBox.x));
+      zwBox.y = Math.max(0, Math.min(1 - zwBox.h, zwBox.y));
+      syncZwMagUI();
+    }
+
+    function setZwMag(nextMag) {
+      zwMag = Math.max(1.0, Math.min(4.0, Number(nextMag) || 2.0));
+      syncZwBoxFromMag();
+      redrawZoomWin();
+    }
+
+    zwMagPills.querySelectorAll('.zw-mag-pill').forEach(btn => {
+      btn.onclick = (e) => { e.stopPropagation(); setZwMag(Number(btn.dataset.zwmag)); };
+    });
+    zwMagSelect.onchange = (e) => { e.stopPropagation(); setZwMag(Number(zwMagSelect.value)); };
 
     function syncZwTargetBox() {
       zwTargetBox.classList.toggle('open', zoomWinOn && Boolean(pdfDoc));
@@ -4822,20 +4920,24 @@
       zoomWinOn = !zoomWinOn;
       zoomWin.classList.toggle('open', zoomWinOn);
       document.getElementById('btnZoomWin').classList.toggle('active', zoomWinOn);
-      syncZwTargetBox();
       if (zoomWinOn) {
-        requestAnimationFrame(redrawZoomWin);
-        toast('🔍 可直接拖曳 PDF 上的「✥ 拖曳放大區」藍框定位');
+        requestAnimationFrame(() => {
+          syncZwBoxFromMag();
+          redrawZoomWin();
+        });
+        toast('🔍 放大書寫框已開啟（等比鎖定，可調視窗大小與倍率）');
+      } else {
+        syncZwTargetBox();
       }
     }
     document.getElementById('btnZoomWin').onclick = toggleZoomWin;
     document.getElementById('mBtnZoomWin').onclick = () => { toggleZoomWin(); mobileToolsMenu.classList.remove('open'); };
     document.getElementById('zwClose').onclick = toggleZoomWin;
-    document.getElementById('zwLeft').onclick = () => { zwBox.x = Math.max(0.01, zwBox.x - 0.14); redrawZoomWin(); };
-    document.getElementById('zwRight').onclick = () => { zwBox.x = Math.min(1 - zwBox.w, zwBox.x + 0.14); redrawZoomWin(); };
+    document.getElementById('zwLeft').onclick = () => { zwBox.x = Math.max(0, zwBox.x - zwBox.w * 0.45); redrawZoomWin(); };
+    document.getElementById('zwRight').onclick = () => { zwBox.x = Math.min(1 - zwBox.w, zwBox.x + zwBox.w * 0.45); redrawZoomWin(); };
     document.getElementById('zwNewLine').onclick = () => { zwBox.x = 0.06; zwBox.y = Math.min(1 - zwBox.h, zwBox.y + zwBox.h * 0.85); redrawZoomWin(); };
 
-    // 1. 直接拖曳 PDF 上的藍色目標框（把手移動 ＋ 右下圓點調大小）
+    // 1. 直接拖曳 PDF 上的藍色目標框（把手移動 ＋ 右下圓點等比縮放並反向換算倍率）
     (() => {
       let drag = false, sx = 0, sy = 0, ox = 0, oy = 0;
       zwTargetHandle.onpointerdown = (e) => {
@@ -4851,26 +4953,39 @@
       };
       zwTargetHandle.onpointerup = () => { drag = false; };
 
-      let rzg = false, rsx = 0, rsy = 0, ow = 0, oh = 0;
+      let rzg = false, rsx = 0, origWpx = 0;
       zwTargetResize.onpointerdown = (e) => {
-        e.stopPropagation(); rzg = true; rsx = e.clientX; rsy = e.clientY; ow = zwBox.w; oh = zwBox.h;
+        e.stopPropagation(); rzg = true; rsx = e.clientX;
+        origWpx = zwBox.w * (pdfCanvas.width || 1);
         zwTargetResize.setPointerCapture(e.pointerId);
       };
       zwTargetResize.onpointermove = (e) => {
         if (!rzg) return;
         const W = pdfCanvas.width || 1, H = pdfCanvas.height || 1;
-        zwBox.w = Math.max(0.14, Math.min(1 - zwBox.x, ow + (e.clientX - rsx) / W));
-        zwBox.h = Math.max(0.06, Math.min(1 - zwBox.y, oh + (e.clientY - rsy) / H));
+        const cw = zwCanvas.clientWidth || 560, ch = zwCanvas.clientHeight || 160;
+        const ratio = ch / Math.max(1, cw);
+        const maxW = Math.min(W - zwBox.x * W, cw / 1.0);
+        const minW = Math.max(40, cw / 4.0);
+        let newWpx = Math.max(minW, Math.min(maxW, origWpx + (e.clientX - rsx)));
+        let newHpx = newWpx * ratio;
+        if (zwBox.y * H + newHpx > H) {
+          newHpx = Math.max(20, H - zwBox.y * H);
+          newWpx = newHpx / ratio;
+        }
+        zwBox.w = newWpx / W;
+        zwBox.h = newHpx / H;
+        zwMag = Math.max(1.0, Math.min(4.0, cw / Math.max(20, newWpx)));
+        syncZwMagUI();
         redrawZoomWin();
       };
       zwTargetResize.onpointerup = () => { rzg = false; };
     })();
 
-    // 2. 放大書寫框視窗本體也可按住標題列自由拖曳
+    // 2. 放大書寫框視窗本體：標題列拖曳移動 ＋ 右下角調整視窗大小（維持目前倍率同步連動藍框）
     (() => {
       let drag = false, ox = 0, oy = 0;
       zwHead.onpointerdown = (e) => {
-        if (e.target.closest('button') || e.target.closest('label')) return;
+        if (e.target.closest('button') || e.target.closest('label') || e.target.closest('select')) return;
         drag = true; const r = zoomWin.getBoundingClientRect();
         ox = e.clientX - r.left; oy = e.clientY - r.top;
         zoomWin.style.transform = 'none'; zoomWin.style.bottom = 'auto';
@@ -4883,9 +4998,29 @@
         zoomWin.style.top = Math.max(58, Math.min(window.innerHeight - 60, e.clientY - oy)) + 'px';
       };
       zwHead.onpointerup = () => { drag = false; };
+
+      let rzg = false, rsx = 0, rsy = 0, sw = 0, sh = 0;
+      zwResize.onpointerdown = (e) => {
+        e.stopPropagation(); rzg = true; rsx = e.clientX; rsy = e.clientY;
+        const r = zoomWin.getBoundingClientRect();
+        zoomWin.style.transform = 'none'; zoomWin.style.bottom = 'auto';
+        zoomWin.style.left = r.left + 'px'; zoomWin.style.top = r.top + 'px';
+        sw = zoomWin.offsetWidth; sh = zoomWin.offsetHeight;
+        zwResize.setPointerCapture(e.pointerId);
+      };
+      zwResize.onpointermove = (e) => {
+        if (!rzg) return;
+        const maxW = Math.min(window.innerWidth * 0.96, window.innerWidth - zoomWin.offsetLeft - 6);
+        const maxH = Math.min(window.innerHeight * 0.62, window.innerHeight - zoomWin.offsetTop - 6);
+        zoomWin.style.width = Math.max(280, Math.min(maxW, sw + (e.clientX - rsx))) + 'px';
+        zoomWin.style.height = Math.max(130, Math.min(maxH, sh + (e.clientY - rsy))) + 'px';
+        syncZwBoxFromMag();
+        redrawZoomWin();
+      };
+      zwResize.onpointerup = () => { rzg = false; };
     })();
 
-    // 3. 在放大書寫框內書寫 ＋ 寫到右側自動推進
+    // 3. 在放大書寫框內書寫（筆寬自動補償）＋ 寫到右側自動推進
     (() => {
       let zwDraw = false, zwStroke = null, maxRelX = 0;
       zwCanvas.onpointerdown = (e) => {
@@ -4895,7 +5030,7 @@
         maxRelX = relX;
         const nx = zwBox.x + relX * zwBox.w, ny = zwBox.y + relY * zwBox.h;
         zwCanvas.setPointerCapture(e.pointerId); zwDraw = true;
-        zwStroke = { tool: (tool === 'highlighter' ? 'highlighter' : 'pen'), color, width: Math.max(2, width * 0.7), dashed, filled: false, points: [{ x: nx, y: ny }] };
+        zwStroke = { tool: (tool === 'highlighter' ? 'highlighter' : 'pen'), color, width: Math.max(1.5, width), dashed, filled: false, points: [{ x: nx, y: ny }] };
         getPageStrokes().push(zwStroke);
         redrawInk(); redrawZoomWin();
       };
