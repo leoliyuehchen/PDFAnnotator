@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>曲豆 PDF 批註器｜全能旗艦版 v7.7（放大書寫框等比聯動版）</title>
+  <title>曲豆 PDF 批註器｜全能旗艦版 v7.8（課堂快捷鍵強化版）</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
@@ -1118,7 +1118,7 @@
     <div class="tb-group">
       <div class="seg-group" role="group" aria-label="批註與移動模式">
         <button class="seg-btn active" id="btnAnnotToggle" disabled title="批註書寫模式">✏️ <span class="fp-lbl">批註</span></button>
-        <button class="seg-btn" id="btnPanToggle" disabled title="移動模式：拖曳 PDF 並開啟四向移動盤（也可按住 Space 或中鍵拖曳）">👆 <span class="fp-lbl">移動</span></button>
+        <button class="seg-btn" id="btnPanToggle" disabled title="移動模式 (H)：拖曳 PDF 並開啟四向移動盤（也可按住 Space 或中鍵拖曳）">👆 <span class="fp-lbl">移動</span></button>
       </div>
       <button class="tb-btn tb-hide-sm" id="btnStylusOnly" title="僅觸控筆書寫（開啟後手指滑動畫面、防手掌誤觸）">🖊️ 僅筆</button>
       <button class="tb-btn tb-hide-sm" id="btnViewMenu" title="紙張護眼、雙頁並排、放大書寫框、教學遮幕">👁️ 檢視 ▾<span class="tb-dot"></span></button>
@@ -1163,8 +1163,8 @@
       <button type="button" class="sp-opt" data-theme-idx="2">⬛ 黑板</button>
     </div>
     <div class="menu-sec-title">閱讀與書寫輔助</div>
-    <button type="button" class="tb-btn" id="btnSplitView" disabled style="justify-content:space-between"><span>📖 雙頁並排檢視</span><span id="lblSplitState" style="font-size:11px;color:#94A3B8">關</span></button>
-    <button type="button" class="tb-btn" id="btnZoomWin" disabled style="justify-content:space-between"><span>🔍 放大書寫框</span><span id="lblZoomWinState" style="font-size:11px;color:#94A3B8">關</span></button>
+    <button type="button" class="tb-btn" id="btnSplitView" disabled style="justify-content:space-between"><span>📖 雙頁並排檢視 (D)</span><span id="lblSplitState" style="font-size:11px;color:#94A3B8">關</span></button>
+    <button type="button" class="tb-btn" id="btnZoomWin" disabled style="justify-content:space-between"><span>🔍 放大書寫框 (Z)</span><span id="lblZoomWinState" style="font-size:11px;color:#94A3B8">關</span></button>
     <button type="button" class="tb-btn" id="btnViewFs" style="justify-content:space-between"><span>⛶ 切換全螢幕 (Alt+Enter)</span><span id="lblFsState" style="font-size:11px;color:#94A3B8">關</span></button>
     <div class="menu-sec-title">教學遮幕</div>
     <div class="menu-seg">
@@ -1177,8 +1177,8 @@
   <!-- 教具下拉選單 (v7.2) -->
   <div class="drop-menu" id="toolsMenu" style="right:170px;width:220px;">
     <div class="menu-sec-title">課堂浮動教具</div>
-    <button type="button" class="tb-btn" id="btnWbToggle" style="justify-content:space-between"><span>📝 浮動計算白板</span><span id="lblWbState" style="font-size:11px;color:#94A3B8">關</span></button>
-    <button type="button" class="tb-btn" id="btnCalcToggle" style="justify-content:space-between"><span>🧮 科學計算機</span><span id="lblCalcState" style="font-size:11px;color:#94A3B8">關</span></button>
+    <button type="button" class="tb-btn" id="btnWbToggle" style="justify-content:space-between"><span>📝 浮動計算白板 (W)</span><span id="lblWbState" style="font-size:11px;color:#94A3B8">關</span></button>
+    <button type="button" class="tb-btn" id="btnCalcToggle" style="justify-content:space-between"><span>🧮 科學計算機 (C)</span><span id="lblCalcState" style="font-size:11px;color:#94A3B8">關</span></button>
   </div>
 
   <!-- Insert Dropdown (#2 & #10) -->
@@ -1331,7 +1331,7 @@
     <main class="stage-scroll" id="stageScroll">
       <div class="empty-drop" id="emptyDrop">
         <h2>📄 拖曳或選擇 PDF 開始批註</h2>
-        <p>全能旗艦版 v7.7（放大書寫框等比聯動版）：支援波浪底線、可新增／調序快捷列、圈選縮放與複製貼上、<code>Ctrl+V</code> 截圖釘選浮動、浮動草稿白板、複製乾淨頁與頁面調序、四向畫面移動盤、插入空白表格與十字坐標軸。</p>
+        <p>全能旗艦版 v7.8（課堂快捷鍵強化版）：支援波浪底線、可新增／調序快捷列、圈選縮放與複製貼上、<code>Ctrl+V</code> 截圖釘選浮動、浮動草稿白板、複製乾淨頁與頁面調序、四向畫面移動盤、插入空白表格與十字坐標軸。</p>
         <label class="tb-btn primary" style="height:42px;padding:0 20px;font-size:15px">📂 選擇 PDF 檔案 <input type="file" id="pdfInputEmpty" class="sr-file" accept=".pdf,application/pdf" /></label>
         <div class="copyright-pill">投商曲豆丘山修訂｜教學專用</div>
       </div>
@@ -1376,7 +1376,7 @@
   <aside class="aux-toolbar dock-right" id="auxToolbar">
     <div class="aux-drag-handle" id="auxDragHandle" title="按住拖曳至螢幕上下左右邊緣自動停靠">⋮⋮</div>
     <button class="aux-btn" id="btnDock" title="選擇停靠方向（上／下／左／右）">⇄ 停靠</button>
-    <button class="aux-btn" id="btnAuxSnip" title="框選 PDF 畫面截圖">✂️ 截圖</button>
+    <button class="aux-btn" id="btnAuxSnip" title="框選 PDF 畫面截圖 (S)">✂️ 截圖</button>
     <button class="aux-btn" id="btnPasteObj" disabled title="貼上已複製的批註 (Ctrl+V)">📋 貼上</button>
     <button class="aux-btn ext-toggle" id="btnExt" title="展開／收合自訂快捷區">➖ 收合</button>
     <div class="ext-drawer open" id="extDrawer"></div>
@@ -1508,9 +1508,12 @@
           <div class="help-box"><strong>✏️ 雙層輪盤與自訂快捷</strong>點擊左下角圓球展開雙層輪盤；快捷區支援按 <code>＋</code> 新增筆槽、拖曳換位或在 <code>▾</code> 浮層按 ◀/▶ 調整順序。<code>📏 直尺</code> 與 <code>🧭 量角器</code> 為開關模式，輪盤採 4 段輪換。</div>
           <div class="help-box"><strong>👆 移動模式、雙指縮放與防誤觸</strong>支援<strong>雙指捏合縮放／雙指拖曳平移</strong>；開啟 <code>🖊️ 僅筆</code> 後可防手掌誤觸（手指滑動畫面、觸控筆書寫）。點 <code>⊡</code> 一鍵切換符合寬度／符合整頁；按住 <kbd>Space</kbd> 可暫時平移。</div>
           <div class="help-box"><strong>〰 多樣態底線、選取縮放與白板</strong><code>🖍 螢光</code> 支援實／虛／波浪／雙底線；選取模式可套索多選、四角方塊縮放、雙擊文字編輯。<code>📝 白板</code> 與 <code>🧮 計算機</code> 未釘選時點外面自動收合，按 <code>📌</code> 常駐。</div>
-          <div class="help-box"><strong>📊 插入工具、頁面管理與快捷鍵</strong><code>➕ 插入 ▾</code> 提供 8×8 格網插表格與坐標軸；縮圖列支援 <code>↑/↓</code> 調序與 <code>📄</code> 複製乾淨頁。<br/><kbd>Ctrl+Z</kbd> 復原｜<kbd>Ctrl+Y</kbd> 重做｜<kbd>Ctrl+C/V</kbd> 複製貼上｜<kbd>Delete</kbd> 刪除｜<kbd>Alt+Enter</kbd> 全螢幕｜<kbd>Ctrl+滾輪</kbd> 縮放 PDF｜<kbd>?</kbd> 說明</div>
+          <div class="help-box"><strong>⌨️ 課堂快捷鍵總覽（v7.8）</strong>
+            <b>單鍵切換（不影響輸入框）</b>：<kbd>C</kbd> 計算機｜<kbd>W</kbd> 白板｜<kbd>D</kbd> 雙頁｜<kbd>Z</kbd> 放大框｜<kbd>L</kbd> 拉簾/聚光｜<kbd>S</kbd> 截圖｜<kbd>H</kbd> 移動/批註<br/>
+            <b>Shift 組合（防誤觸新增）</b>：<kbd>Shift+G</kbd> +方格頁｜<kbd>Shift+C</kbd> +坐標｜<kbd>Shift+T</kbd> +表格｜<kbd>Shift+S</kbd> +圖章<br/>
+            <b>系統與編輯</b>：<kbd>Alt+Enter</kbd> 全螢幕｜<kbd>Ctrl+滾輪</kbd> 縮放｜<kbd>Ctrl+Z/Y</kbd> 復原重做｜<kbd>Ctrl+C/V</kbd> 複製貼上｜<kbd>?</kbd> 說明</div>
         </div>
-        <div class="help-copyright">投商曲豆丘山修訂｜曲豆 PDF 批註器 全能旗艦版 v7.7（放大書寫框等比聯動版）｜僅供教學使用</div>
+        <div class="help-copyright">投商曲豆丘山修訂｜曲豆 PDF 批註器 全能旗艦版 v7.8（課堂快捷鍵強化版）｜僅供教學使用</div>
       </div>
     </div>
   </div>
@@ -5303,6 +5306,70 @@
         ctrlWheelMainT = setTimeout(() => renderPage(curIdx), 50);
       }
     }, { passive: false });
+
+
+    // ========================================================================
+    // v7.8 課堂快捷鍵系統（輸入框自動避讓、不與 Ctrl/Alt 系統鍵衝突）
+    // ========================================================================
+    function openInsertTab(tabId) {
+      if (!pdfDoc) return toast('請先開啟 PDF 檔案');
+      document.getElementById('saveMenu').classList.remove('open');
+      viewMenu.classList.remove('open');
+      toolsMenu.classList.remove('open');
+      if (typeof renderCustomStamps === 'function') renderCustomStamps();
+      insertMenu.classList.add('open');
+      const tabBtn = document.getElementById(tabId);
+      if (tabBtn) tabBtn.click();
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.target && (['INPUT', 'TEXTAREA', 'SELECT'].includes(e.target.tagName) || e.target.isContentEditable)) return;
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+
+      // Shift 組合鍵：新增／插入類（防誤觸）
+      if (e.shiftKey) {
+        if (k === 'g') { e.preventDefault(); insertBlankNotePage('grid'); }
+        else if (k === 'c') { e.preventDefault(); openInsertTab('tabInsCoord'); }
+        else if (k === 't') { e.preventDefault(); openInsertTab('tabInsTable'); }
+        else if (k === 's') { e.preventDefault(); openInsertTab('tabInsStamp'); }
+        return;
+      }
+
+      // 單鍵切換：教具與檢視類（可隨時再開關，零風險）
+      if (k === 'c') {
+        e.preventDefault();
+        toggleCalc();
+        syncToolsMenuUI();
+      } else if (k === 'w') {
+        e.preventDefault();
+        const o = wbPanel.classList.toggle('open');
+        btnWbToggle.classList.toggle('active', o);
+        if (o) requestAnimationFrame(resizeWb);
+        syncToolsMenuUI();
+      } else if (k === 'd') {
+        if (!pdfDoc) return;
+        e.preventDefault();
+        document.getElementById('btnSplitView').click();
+      } else if (k === 'z') {
+        if (!pdfDoc) return;
+        e.preventDefault();
+        toggleZoomWin();
+      } else if (k === 'l') {
+        e.preventDefault();
+        cycleCurtainMode();
+      } else if (k === 's') {
+        if (!pdfDoc) return;
+        e.preventDefault();
+        if (snipOverlay.classList.contains('open')) closeSnipMode();
+        else openSnipMode();
+      } else if (k === 'h') {
+        if (!pdfDoc) return;
+        e.preventDefault();
+        setPanMode(!panMode);
+        toast(panMode ? '👆 移動模式 (H)' : '✏️ 回到批註模式 (H)');
+      }
+    });
 
     renderExtDrawer();
   </script>
