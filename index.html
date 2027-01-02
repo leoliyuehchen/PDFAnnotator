@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>曲豆 PDF 批註器｜全能旗艦版 v5.1（跨裝置響應式）</title>
+  <title>曲豆 PDF 批註器｜全能旗艦版 v6（三態圖片＋隨身碟打包）</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://unpkg.com/pdf-lib@1.17.1/dist/pdf-lib.min.js"></script>
   <style>
@@ -623,6 +623,123 @@
       .wb-panel { left: 3vw !important; width: 94vw !important; height: 52vh !important; }
       .calc-panel { right: 3vw !important; left: auto !important; width: min(286px, 94vw) !important; }
     }
+
+    /* ========================================================================
+       v6 三態圖片（釘選縮小合併、3D 翻頁便利貼）＋ 內建區域截圖 ＋ 存檔提醒
+       ======================================================================== */
+    /* 釘選縮小合併列 (Pinned Dock) */
+    .pinned-dock {
+      position: fixed; top: calc(var(--nav-h) + 10px); left: 50%; transform: translateX(-50%);
+      z-index: 168; display: none; align-items: center; gap: 5px;
+      background: rgba(15,23,42,0.92); backdrop-filter: blur(10px);
+      border: 1.5px solid #FACC15; border-radius: 999px; padding: 4px 10px;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.45);
+    }
+    .pinned-dock.has-items { display: inline-flex; }
+    body.is-drawing .pinned-dock { pointer-events: none !important; opacity: 0.55; }
+    .pd-label { font-size: 11px; font-weight: 900; color: #FACC15; margin-right: 2px; }
+    .pd-chip-wrap { position: relative; display: inline-flex; }
+    .pd-chip {
+      height: 26px; min-width: 26px; padding: 0 8px; border-radius: 999px;
+      border: 1px solid rgba(250,204,21,0.55); background: rgba(250,204,21,0.18);
+      color: #FEF08A; font-size: 12px; font-weight: 900; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 3px;
+      font-family: inherit;
+    }
+    .pd-chip:hover { background: #FACC15; color: #0F172A; }
+    .pd-preview {
+      position: absolute; top: 34px; left: 50%; transform: translateX(-50%);
+      width: 180px; max-height: 150px; padding: 5px; border-radius: 10px;
+      background: #0F172A; border: 1.5px solid #FACC15;
+      box-shadow: 0 12px 28px rgba(0,0,0,0.55); display: none; pointer-events: none; z-index: 260;
+    }
+    .pd-preview img { width: 100%; max-height: 136px; object-fit: contain; display: block; border-radius: 6px; }
+    .pd-chip-wrap:hover .pd-preview { display: block; }
+
+    /* PDF 便利貼層 (綁定 PDF 座標，支援 3D 翻起透視背面) */
+    .sticky-layer {
+      position: absolute; inset: 0; z-index: 22; pointer-events: none; perspective: 900px;
+    }
+    .sticky-note {
+      position: absolute; pointer-events: auto; user-select: none;
+      background: #FEF9C3; border: 2px solid #EAB308; border-radius: 8px 8px 2px 8px;
+      box-shadow: 0 8px 22px rgba(0,0,0,0.28);
+      display: flex; flex-direction: column; overflow: visible;
+      transform-origin: top center;
+      transition: transform 0.34s cubic-bezier(0.22,1,0.36,1), opacity 0.28s ease;
+    }
+    body.is-drawing .sticky-note { pointer-events: none !important; }
+    .sticky-note.flipped {
+      transform: rotateX(68deg);
+      opacity: 0.28;
+      box-shadow: 0 22px 30px rgba(0,0,0,0.18);
+    }
+    .sticky-head {
+      height: 24px; background: #FDE047; padding: 0 5px; border-radius: 6px 6px 0 0;
+      display: flex; align-items: center; justify-content: space-between; gap: 3px;
+      cursor: grab; font-size: 10.5px; font-weight: 900; color: #713F12;
+      border-bottom: 1px solid rgba(161,98,7,0.22);
+    }
+    .sticky-head:active { cursor: grabbing; }
+    .sticky-hbtns { display: flex; gap: 2px; }
+    .sticky-hbtns button {
+      height: 18px; padding: 0 5px; border-radius: 4px; border: 1px solid rgba(113,63,18,0.28);
+      background: rgba(255,255,255,0.68); color: #713F12; font-size: 10px; font-weight: 900;
+      cursor: pointer; font-family: inherit;
+    }
+    .sticky-hbtns button:hover { background: #CA8A04; color: #fff; }
+    .sticky-body {
+      position: relative; flex: 1; padding: 3px; overflow: hidden; cursor: pointer;
+    }
+    .sticky-body img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; border-radius: 4px; }
+    .sticky-curl {
+      position: absolute; right: 0; bottom: 0; width: 20px; height: 20px; cursor: pointer;
+      background: linear-gradient(135deg, transparent 48%, #CA8A04 50%, #FEF08A 54%);
+      border-top-left-radius: 4px;
+    }
+    .sticky-resize {
+      position: absolute; left: 0; bottom: 0; width: 15px; height: 15px; cursor: nesw-resize;
+      background: linear-gradient(225deg, transparent 52%, rgba(161,98,7,0.55) 54%);
+    }
+
+    /* 內建區域截圖遮罩 (Snipping Overlay) */
+    .snip-overlay {
+      position: absolute; inset: 0; z-index: 42; display: none;
+      background: rgba(15,23,42,0.42); cursor: crosshair; touch-action: none;
+    }
+    .snip-overlay.open { display: block; }
+    .snip-rect {
+      position: absolute; border: 2px dashed #FACC15;
+      background: rgba(250,204,21,0.12); box-shadow: 0 0 0 9999px rgba(15,23,42,0.42);
+      pointer-events: none; display: none;
+    }
+    .snip-bar {
+      position: absolute; z-index: 45; display: none; gap: 5px; align-items: center; flex-wrap: wrap;
+      background: rgba(15,23,42,0.96); border: 1.5px solid #FACC15; border-radius: 10px;
+      padding: 6px 8px; box-shadow: 0 12px 30px rgba(0,0,0,0.55);
+    }
+    .snip-bar.open { display: flex; }
+    .snip-bar button {
+      height: 28px; padding: 0 9px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.1); color: #F8FAFC; font-size: 11.5px; font-weight: 800;
+      cursor: pointer; font-family: inherit; white-space: nowrap;
+    }
+    .snip-bar button:hover { background: #2563EB; }
+    .snip-bar button.cancel:hover { background: #E11D48; }
+    .snip-tip {
+      position: fixed; top: calc(var(--nav-h) + 12px); left: 50%; transform: translateX(-50%);
+      z-index: 250; background: #0F172A; color: #FACC15; border: 1.5px solid #FACC15;
+      padding: 6px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 900;
+      display: none; align-items: center; gap: 8px; box-shadow: 0 10px 26px rgba(0,0,0,0.48);
+    }
+    .snip-tip.open { display: inline-flex; }
+
+    /* 說明頁醒目提醒框 */
+    .help-warn {
+      background: rgba(245,158,11,0.14); border: 1.5px solid rgba(250,204,21,0.55);
+      border-radius: 11px; padding: 11px 14px; font-size: 12.5px; line-height: 1.6; color: #FEF3C7;
+    }
+    .help-warn strong { color: #FACC15; display: block; font-size: 13.5px; margin-bottom: 3px; }
   </style>
 </head>
 <body>
@@ -655,6 +772,16 @@
     <button class="tb-btn" id="mBtnHelp">❓ 操作說明</button>
   </div>
   <div class="thumb-backdrop" id="thumbBackdrop"></div>
+  <!-- 釘選縮小合併列 (v6) -->
+  <div class="pinned-dock" id="pinnedDock"><span class="pd-label">📌 釘選</span></div>
+  <!-- 區域截圖頂部提示 (v6) -->
+  <div class="snip-tip" id="snipTip">
+    <span>✂️ 拖曳框選 PDF 區域截圖</span>
+    <label style="display:inline-flex;align-items:center;gap:4px;color:#F8FAFC;font-size:12px;cursor:pointer">
+      <input type="checkbox" id="snipWithInk" checked /> 含目前批註
+    </label>
+    <button type="button" class="calc-mini-btn" id="btnCancelSnip">✕ 取消</button>
+  </div>
   <!-- Insert Dropdown (#2 & #10) -->
   <div class="drop-menu" id="insertMenu" style="right:175px;width:292px;">
     <div class="ins-tabs">
@@ -700,20 +827,25 @@
       <button class="tb-btn primary" id="btnDoInsertCoord" style="justify-content:center">插入十字坐標軸</button>
     </div>
     <div style="border-top:1px solid rgba(255,255,255,0.14);padding-top:6px;display:flex;flex-direction:column;gap:5px;">
+      <button type="button" class="tb-btn primary" id="btnStartSnip" style="justify-content:center">✂️ 區域截圖（框選 PDF 畫面）</button>
       <label class="tb-btn" style="justify-content:center">🖼️ 插入圖片／截圖檔 <input type="file" id="imgInput" class="sr-file" accept="image/*" /></label>
-      <div class="save-note">💡 也可直接按 <code>Ctrl+V</code> 貼上截圖；貼上後點選圖片再按 📌 即可釘選浮動。</div>
+      <div class="save-note">💡 也可直接按 <code>Ctrl+V</code> 貼上截圖；貼上後可隨時切換「直貼 / 📌釘選 / 🗒️便利貼」。</div>
     </div>
   </div>
 
-  <!-- Save Dropdown -->
-  <div class="drop-menu" id="saveMenu">
-    <button class="tb-btn primary" id="btnExportPdf">📄 匯出含批註 PDF（含頁序／複製頁）</button>
-    <button class="tb-btn" id="btnDupCleanPage">📑 複製目前頁（乾淨無批註）</button>
-    <button class="tb-btn" id="btnExportJson">📦 匯出可續編專案檔 (.json)</button>
+  <!-- Save Dropdown (v6) -->
+  <div class="drop-menu" id="saveMenu" style="width:290px;">
+    <button class="tb-btn primary" id="btnExportPdf">📄 匯出含批註 PDF（自動含日期時間）</button>
+    <label class="ins-row" style="cursor:pointer;padding:2px 4px;font-size:12px;">
+      <span>🗒️ 匯出 PDF 時包含便利貼</span><input type="checkbox" id="chkExportStickies" />
+    </label>
+    <button class="tb-btn" id="btnExportBundleHtml" style="background:rgba(16,185,129,0.22);border-color:#34D399">🧳 另存單檔 HTML（含PDF與批註）</button>
+    <button class="tb-btn" id="btnExportJson">📦 匯出輕量專案檔 (.json)</button>
     <label class="tb-btn" style="justify-content:center">📥 匯入專案檔 (.json) <input type="file" id="jsonInput" class="sr-file" accept=".json,application/json" /></label>
+    <button class="tb-btn" id="btnDupCleanPage">📑 複製目前頁（乾淨無批註）</button>
     <button class="tb-btn" id="btnClearPage">🗑️ 清除本頁批註</button>
     <button class="tb-btn" id="btnClosePdfMenu">🚪 關閉目前 PDF（回首頁）</button>
-    <div class="save-note">🟢 本機自動記憶已啟用（含自訂快捷與頁序）</div>
+    <div class="save-note">🟢 本機 IndexedDB 自動留存已啟用（無痕或教室電腦重開機還原環境不會留存，請務必匯出）。</div>
   </div>
 
   <div class="workspace">
@@ -721,7 +853,7 @@
     <main class="stage-scroll" id="stageScroll">
       <div class="empty-drop" id="emptyDrop">
         <h2>📄 拖曳或選擇 PDF 開始批註</h2>
-        <p>全能旗艦版 v5.1（跨裝置響應式）：支援波浪底線、可新增／調序快捷列、圈選縮放與複製貼上、<code>Ctrl+V</code> 截圖釘選浮動、浮動草稿白板、複製乾淨頁與頁面調序、四向畫面移動盤、插入空白表格與十字坐標軸。</p>
+        <p>全能旗艦版 v6（三態圖片＋隨身碟打包）：支援波浪底線、可新增／調序快捷列、圈選縮放與複製貼上、<code>Ctrl+V</code> 截圖釘選浮動、浮動草稿白板、複製乾淨頁與頁面調序、四向畫面移動盤、插入空白表格與十字坐標軸。</p>
         <label class="tb-btn primary" style="height:42px;padding:0 20px;font-size:15px">📂 選擇 PDF 檔案 <input type="file" id="pdfInputEmpty" class="sr-file" accept=".pdf,application/pdf" /></label>
         <div class="copyright-pill">投商曲豆丘山修訂｜教學專用</div>
       </div>
@@ -729,9 +861,21 @@
         <canvas id="pdfCanvas"></canvas>
         <div class="pdf-text-layer" id="textLayer"></div>
         <canvas id="inkCanvas" class="active"></canvas>
+        <div class="sticky-layer" id="stickyLayer"></div>
+        <div class="snip-overlay" id="snipOverlay">
+          <div class="snip-rect" id="snipRect"></div>
+          <div class="snip-bar" id="snipBar">
+            <button type="button" id="snipToPage">📄 直貼本頁</button>
+            <button type="button" id="snipToPin">📌 釘選浮動</button>
+            <button type="button" id="snipToSticky">🗒️ 轉便利貼</button>
+            <button type="button" id="snipToCopy">📋 複製</button>
+            <button type="button" id="snipCancel" class="cancel">✕</button>
+          </div>
+        </div>
         <div class="sel-bar" id="selBar">
           <button type="button" id="selCopyBtn" title="複製 (Ctrl+C)">📋 複製</button>
-          <button type="button" id="selPinBtn" style="display:none" title="釘選浮動於最上層（批註畫在下方）">📌 釘選</button>
+          <button type="button" id="selPinBtn" style="display:none" title="轉為釘選浮動視窗（捲動固定、筆跡在下方）">📌 釘選</button>
+          <button type="button" id="selStickyBtn" style="display:none" title="轉為 PDF 便利貼（固定於頁面、可翻起看背面）">🗒️ 便利貼</button>
           <button type="button" id="selDelBtn" class="danger" title="刪除 (Delete)">🗑️ 刪除</button>
         </div>
       </div>
@@ -750,6 +894,7 @@
   <aside class="aux-toolbar dock-right" id="auxToolbar">
     <div class="aux-drag-handle" id="auxDragHandle" title="按住拖曳至螢幕上下左右邊緣自動停靠">⋮⋮</div>
     <button class="aux-btn" id="btnDock" title="選擇停靠方向（上／下／左／右）">⇄ 停靠</button>
+    <button class="aux-btn" id="btnAuxSnip" title="框選 PDF 畫面截圖">✂️ 截圖</button>
     <button class="aux-btn" id="btnPasteObj" disabled title="貼上已複製的批註 (Ctrl+V)">📋 貼上</button>
     <button class="aux-btn ext-toggle" id="btnExt" title="展開／收合自訂快捷區">➖ 收合</button>
     <div class="ext-drawer open" id="extDrawer"></div>
@@ -870,16 +1015,20 @@
         <button type="button" class="calc-mini-btn" id="btnHelpClose">✕</button>
       </div>
       <div class="help-body">
-        <div class="help-grid">
-          <div class="help-box"><strong>✏️ 雙層輪盤與自訂快捷</strong>點擊左下角圓球展開雙層輪盤；右側快捷區支援按 <code>＋</code> 新增筆槽、拖曳換位或在 <code>▾</code> 浮層按 ◀/▶ 調整順序。<code>📐 直尺</code> 與 <code>🧭 量角器</code> 為開關模式，點擊不會切掉手上的畫筆。</div>
-          <div class="help-box"><strong>👆 移動模式、雙指縮放與防誤觸</strong>支援<strong>雙指捏合縮放／雙指拖曳平移</strong>；開啟 <code>🖊️ 僅筆</code> 後可防手掌誤觸（手指滑動畫面、觸控筆書寫）。點 <code>⊡</code> 可一鍵切換符合寬度／符合整頁。<br/>點頂部 <code>👆 移動</code> 可拖曳平移 PDF 並開啟右下角四向方向盤；批註中也可按住 <kbd>Space</kbd> 或滑鼠中鍵暫時平移。</div>
-          <div class="help-box"><strong>〰 多樣態底線與自動校正</strong>在 <code>🖍 螢光</code> 切換 <code>U̲ 底線</code> 後，可選實線、虛線、波浪線、雙底線，拖曳反白 PDF 文字自動對齊；一般畫筆手繪圖形停頓 0.5 秒自動校正。</div>
-          <div class="help-box"><strong>✋ 圈選縮放、複製貼上與編輯</strong>選取模式可套索多選、拉動四角白色方塊縮放（按 <kbd>Shift</kbd> 等比例）、<kbd>Ctrl+C</kbd>/<kbd>Ctrl+V</kbd> 複製貼上、雙擊文字方塊原地編輯。</div>
-          <div class="help-box"><strong>📌 截圖釘選、白板與計算機</strong>按 <kbd>Ctrl+V</kbd> 預設將截圖貼在 PDF 上，點選後按 <code>📌 釘選</code> 即浮動於最上層（批註畫在下方）。浮動白板與計算機預設點外面自動收合，按 <code>📌</code> 可釘選常駐。</div>
-          <div class="help-box"><strong>📊 插入工具與頁面管理</strong><code>➕ 插入 ▾</code> 提供 8×8 格網快速插表格與 <code>-5/+5</code> 坐標軸設定；左側縮圖列可點 <code>↑</code>/<code>↓</code> 調換頁序或點 <code>📄</code> 複製乾淨無批註頁。</div>
-          <div class="help-box" style="grid-column:span 2"><strong>⌨️ 常用快捷鍵</strong><kbd>Ctrl+Z</kbd> 復原｜<kbd>Ctrl+Y</kbd>／<kbd>Ctrl+Shift+Z</kbd> 重做｜<kbd>Ctrl+C</kbd> 複製批註｜<kbd>Ctrl+V</kbd> 貼上截圖或批註｜<kbd>Delete</kbd> 刪除（5秒內可復原）｜<kbd>Space</kbd> 暫時平移｜<kbd>Shift</kbd> 角度鎖定／等比縮放｜<kbd>?</kbd> 說明</div>
+        <div class="help-warn">
+          <strong>⚠️ 本機自動存檔與公用電腦提醒</strong>
+          系統會自動將批註、便利貼與頁序留存於本機瀏覽器（IndexedDB，大容量防爆）。<br/>
+          但若您使用<strong>「無痕／私密瀏覽模式」</strong>，或在設有<strong>「系統還原卡／重開機自動還原」</strong>的環境（如學校教室電腦、公用電腦）中操作，關閉視窗或重開機後紀錄將被自動清除，<strong>不會留存</strong>！請務必於下課前點擊 <code>💾 儲存 ▾</code> 匯出<strong>「單檔打包 HTML」</strong>、<strong>「輕量專案檔 (.json)」</strong>或<strong>「含批註 PDF」</strong>。
         </div>
-        <div class="help-copyright">投商曲豆丘山修訂｜曲豆 PDF 批註器 全能旗艦版 v5.1（跨裝置響應式）｜僅供教學使用</div>
+        <div class="help-grid">
+          <div class="help-box"><strong>🖼️ 三態圖片與內建區域截圖（v6）</strong>按 <code>✂️ 截圖</code> 框選 PDF、選圖檔或按 <kbd>Ctrl+V</kbd> 貼上後，可自由切換三種形態：<br/>① <b>直貼 PDF</b>（預設，會印進 PDF）<br/>② <b>📌 釘選浮動</b>（固定螢幕、筆跡畫在下方；點 <code>−</code> 可縮小為編號 <code>1|2|3</code> 合併列，滑過預覽、雙擊編號改名）<br/>③ <b>🗒️ 便利貼</b>（固定於 PDF 頁面，點 <code>👁️</code> 或右下摺角可 3D 翻起看背面，匯出 PDF 預設不印出）。</div>
+          <div class="help-box"><strong>💾 隨身碟、雲端與平板存檔方案</strong>• <b>含批註 PDF</b>：自動以 <code>原檔名_批註_YYYYMMDD_HHmm.pdf</code> 命名，方便追蹤進度；平板／手機支援系統分享選單。<br/>• <b>🧳 單檔 HTML</b>：把原 PDF 與批註打包成單一 HTML，存進隨身碟到別台電腦雙擊即開、免匯入。<br/>• <b>📦 專案檔 (.json)</b>：輕量跨機續編格式。</div>
+          <div class="help-box"><strong>✏️ 雙層輪盤與自訂快捷</strong>點擊左下角圓球展開雙層輪盤；快捷區支援按 <code>＋</code> 新增筆槽、拖曳換位或在 <code>▾</code> 浮層按 ◀/▶ 調整順序。<code>📏 直尺</code> 與 <code>🧭 量角器</code> 為開關模式，輪盤採 4 段輪換。</div>
+          <div class="help-box"><strong>👆 移動模式、雙指縮放與防誤觸</strong>支援<strong>雙指捏合縮放／雙指拖曳平移</strong>；開啟 <code>🖊️ 僅筆</code> 後可防手掌誤觸（手指滑動畫面、觸控筆書寫）。點 <code>⊡</code> 一鍵切換符合寬度／符合整頁；按住 <kbd>Space</kbd> 可暫時平移。</div>
+          <div class="help-box"><strong>〰 多樣態底線、選取縮放與白板</strong><code>🖍 螢光</code> 支援實／虛／波浪／雙底線；選取模式可套索多選、四角方塊縮放、雙擊文字編輯。<code>📝 白板</code> 與 <code>🧮 計算機</code> 未釘選時點外面自動收合，按 <code>📌</code> 常駐。</div>
+          <div class="help-box"><strong>📊 插入工具、頁面管理與快捷鍵</strong><code>➕ 插入 ▾</code> 提供 8×8 格網插表格與坐標軸；縮圖列支援 <code>↑/↓</code> 調序與 <code>📄</code> 複製乾淨頁。<br/><kbd>Ctrl+Z</kbd> 復原｜<kbd>Ctrl+Y</kbd> 重做｜<kbd>Ctrl+C/V</kbd> 複製貼上｜<kbd>Delete</kbd> 刪除｜<kbd>?</kbd> 說明</div>
+        </div>
+        <div class="help-copyright">投商曲豆丘山修訂｜曲豆 PDF 批註器 全能旗艦版 v6（三態圖片＋隨身碟打包）｜僅供教學使用</div>
       </div>
     </div>
   </div>
@@ -1134,6 +1283,7 @@
       poly = null; selIndices = []; lassoPts = null; hideSelBar();
       await renderPdfTextLayer(page, vp);
       redrawInk();
+      renderStickies();
     }
 
     async function renderPdfTextLayer(page, vp) {
@@ -1388,6 +1538,7 @@
       if (b.minX === Infinity) { hideSelBar(); return; }
       const isSingleImg = indices.length === 1 && list[indices[0]] && list[indices[0]].tool === 'image';
       selPinBtn.style.display = isSingleImg ? 'inline-flex' : 'none';
+      document.getElementById('selStickyBtn').style.display = isSingleImg ? 'inline-flex' : 'none';
       selBar.classList.add('open');
       selBar.style.left = Math.max(6, Math.min(W - 190, b.minX)) + 'px';
       selBar.style.top = Math.max(6, b.minY - 40) + 'px';
@@ -2583,31 +2734,69 @@
     // ========================================================================
     // Export Real Annotated PDF (Respecting Page Reorder & Duplicated Pages)
     // ========================================================================
+    function formatDateTimeStamp() {
+      const d = new Date(), p = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;
+    }
+
+    async function downloadOrShareBlob(blob, outName, mime) {
+      const isTouch = window.matchMedia('(pointer: coarse)').matches;
+      if (isTouch && navigator.canShare) {
+        try {
+          const f = new File([blob], outName, { type: mime });
+          if (navigator.canShare({ files: [f] })) {
+            await navigator.share({ files: [f], title: outName });
+            return;
+          }
+        } catch (_) {}
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = outName;
+      a.click();
+    }
+
     document.getElementById('btnExportPdf').onclick = async () => {
       if (!pdfBytes || !window.PDFLib) return toast('無法匯出 PDF');
       toast('⏳ 正在將批註與頁序燒錄進 PDF...');
+      const incStickies = document.getElementById('chkExportStickies').checked;
       const srcDoc = await PDFLib.PDFDocument.load(pdfBytes);
       const outDoc = await PDFLib.PDFDocument.create();
       const copied = await outDoc.copyPages(srcDoc, pagesMeta.map(m => m.pdfPage - 1));
       for (let i = 0; i < copied.length; i++) {
         const page = outDoc.addPage(copied[i]);
-        const list = strokesByPage[pagesMeta[i].id];
-        if (!list || !list.length) continue;
+        const pid = pagesMeta[i].id;
+        const list = strokesByPage[pid] || [];
+        const stList = incStickies ? (stickiesByPage[pid] || []) : [];
+        if (!list.length && !stList.length) continue;
         const { width: pw, height: ph } = page.getSize();
         const off = document.createElement('canvas'); off.width = 1600; off.height = Math.round(1600 * (ph / pw));
         const octx = off.getContext('2d');
         list.forEach(st => drawStroke(octx, st, off.width, off.height));
+        for (const sn of stList) {
+          await new Promise(res => {
+            const im = new Image();
+            im.onload = () => {
+              const sx = sn.x * off.width, sy = sn.y * off.height, sw = sn.w * off.width, sh = sn.h * off.height;
+              octx.save();
+              octx.fillStyle = '#FEF9C3'; octx.strokeStyle = '#EAB308'; octx.lineWidth = 4;
+              octx.fillRect(sx, sy, sw, sh); octx.strokeRect(sx, sy, sw, sh);
+              octx.drawImage(im, sx + 6, sy + 6, Math.max(10, sw - 12), Math.max(10, sh - 12));
+              octx.restore(); res();
+            };
+            im.onerror = res;
+            im.src = sn.dataUrl;
+          });
+        }
         const pngBytes = await (await fetch(off.toDataURL('image/png'))).arrayBuffer();
         const emb = await outDoc.embedPng(pngBytes);
         page.drawImage(emb, { x: 0, y: 0, width: pw, height: ph });
       }
       const out = await outDoc.save();
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([out], { type: 'application/pdf' }));
-      a.download = fileName.replace(/\.pdf$/i, '') + '_已批註.pdf';
-      a.click();
+      const outName = `${fileName.replace(/\.pdf$/i, '')}_批註_${formatDateTimeStamp()}.pdf`;
+      await downloadOrShareBlob(new Blob([out], { type: 'application/pdf' }), outName, 'application/pdf');
       document.getElementById('saveMenu').classList.remove('open');
-      toast('✅ 已匯出含批註 PDF');
+      toast('✅ 已匯出：' + outName);
     };
 
     document.getElementById('btnDupCleanPage').onclick = () => {
@@ -2616,8 +2805,8 @@
     };
     document.getElementById('btnExportJson').onclick = () => {
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify({ fileName, pagesMeta, strokesByPage }, null, 2)], { type: 'application/json' }));
-      a.download = fileName.replace(/\.pdf$/i, '') + '_批註專案.json';
+      a.href = URL.createObjectURL(new Blob([JSON.stringify({ fileName, pagesMeta, strokesByPage, stickiesByPage }, null, 2)], { type: 'application/json' }));
+      a.download = `${fileName.replace(/\.pdf$/i, '')}_批註專案_${formatDateTimeStamp()}.json`;
       a.click();
     };
     document.getElementById('jsonInput').onchange = async (e) => {
@@ -2625,6 +2814,7 @@
       const data = JSON.parse(await f.text());
       if (Array.isArray(data.pagesMeta) && data.pagesMeta.length) pagesMeta = data.pagesMeta;
       if (data.strokesByPage) Object.assign(strokesByPage, data.strokesByPage);
+      if (data.stickiesByPage) Object.assign(stickiesByPage, data.stickiesByPage);
       await renderThumbnails(); await renderPage(curIdx); autoSave();
       toast('✅ 已匯入專案批註');
     };
@@ -3137,6 +3327,9 @@
       geo.ruler.on = false; geo.protractor.on = false;
       Object.keys(strokesByPage).forEach(k => delete strokesByPage[k]);
       Object.keys(redoByPage).forEach(k => delete redoByPage[k]);
+      Object.keys(stickiesByPage).forEach(k => delete stickiesByPage[k]);
+      document.getElementById('stickyLayer').innerHTML = '';
+      pinnedItems.length = 0; renderPinnedDock();
 
       document.getElementById('docName').textContent = '尚未載入 PDF';
       document.getElementById('pdfInput').value = '';
@@ -3174,6 +3367,410 @@
     }
     document.getElementById('btnClosePdf').onclick = closePdfFile;
     document.getElementById('btnClosePdfMenu').onclick = closePdfFile;
+
+
+    // ========================================================================
+    // v6 引擎：IndexedDB 大容量存檔、三態圖片（釘選縮小合併＋3D翻頁便利貼）、區域截圖、單檔 HTML 打包
+    // ========================================================================
+    const stickiesByPage = {};
+    const pinnedItems = [];
+    let pinnedSeq = 1;
+    const stickyLayer = document.getElementById('stickyLayer');
+    const pinnedDock = document.getElementById('pinnedDock');
+
+    // --- 1. IndexedDB 自動存檔引擎（取代 5MB 上限的 localStorage）---
+    function openAnnotDB() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject('no idb');
+        const req = indexedDB.open('qudou_pdf_annot_db', 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains('docs')) db.createObjectStore('docs');
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function idbSet(key, val) {
+      try {
+        const db = await openAnnotDB();
+        const tx = db.transaction('docs', 'readwrite');
+        tx.objectStore('docs').put(val, key);
+      } catch (_) {}
+    }
+    async function idbGet(key) {
+      try {
+        const db = await openAnnotDB();
+        return await new Promise((res) => {
+          const req = db.transaction('docs', 'readonly').objectStore('docs').get(key);
+          req.onsuccess = () => res(req.result || null);
+          req.onerror = () => res(null);
+        });
+      } catch (_) { return null; }
+    }
+
+    // Override autoSave & tryRestoreAutoSave to use IndexedDB (with localStorage fallback)
+    autoSave = function() {
+      const k = storageKey(); if (!k) return;
+      idbSet(k, { savedAt: Date.now(), pagesMeta, strokesByPage, stickiesByPage });
+    };
+    tryRestoreAutoSave = async function() {
+      const k = storageKey(); if (!k) return;
+      let data = await idbGet(k);
+      if (!data) {
+        try { const raw = localStorage.getItem(k); if (raw) data = JSON.parse(raw); } catch (_) {}
+      }
+      if (!data) return;
+      if (Array.isArray(data.pagesMeta) && data.pagesMeta.length) pagesMeta = data.pagesMeta;
+      if (data.strokesByPage) Object.assign(strokesByPage, data.strokesByPage);
+      if (data.stickiesByPage) Object.assign(stickiesByPage, data.stickiesByPage);
+      toast('🟢 已自動還原上次批註與便利貼');
+    };
+
+    // --- 2. 釘選浮動視窗（支援縮小為編號 1|2|3 合併列、Hover 預覽、雙擊改短標）---
+    function renderPinnedDock() {
+      const mins = pinnedItems.filter(it => it.minimized);
+      pinnedDock.innerHTML = '<span class="pd-label">📌 釘選</span>';
+      pinnedDock.classList.toggle('has-items', mins.length > 0);
+      mins.forEach(it => {
+        const wrap = document.createElement('div'); wrap.className = 'pd-chip-wrap';
+        const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'pd-chip';
+        chip.textContent = it.label ? `${it.num}.${it.label}` : String(it.num);
+        chip.title = '點擊展開；雙擊修改短標';
+        chip.onclick = () => { it.minimized = false; it.el.style.display = 'flex'; renderPinnedDock(); };
+        chip.ondblclick = (e) => {
+          e.stopPropagation();
+          const name = prompt('為此釘選圖設定短標（2～4字，留空只顯示編號）：', it.label || '');
+          if (name !== null) { it.label = name.trim().slice(0, 8); renderPinnedDock(); }
+        };
+        const prev = document.createElement('div'); prev.className = 'pd-preview';
+        prev.innerHTML = `<img src="${it.dataUrl}" />`;
+        wrap.append(chip, prev);
+        pinnedDock.appendChild(wrap);
+      });
+    }
+
+    createPinnedOverlay = function(dataUrl, initW = 300, initH = 220) {
+      const num = pinnedSeq++;
+      const box = document.createElement('div');
+      box.className = 'pinned-img';
+      box.style.width = initW + 'px'; box.style.height = initH + 'px';
+      box.style.left = Math.max(40, Math.min(window.innerWidth - initW - 40, 220 + (num % 4) * 24)) + 'px';
+      box.style.top = (90 + (num % 4) * 22) + 'px';
+      box.innerHTML = `
+        <div class="pinned-head">
+          <span>📌 #${num} 釘選（筆跡在下方）</span>
+          <div class="pinned-head-btns">
+            <button type="button" class="min-btn" title="縮小成編號膠囊並合併">−</button>
+            <button type="button" class="to-sticky-btn" title="轉為本頁便利貼">🗒️</button>
+            <button type="button" class="unpin-btn" title="直貼回目前 PDF 頁">📍</button>
+            <button type="button" class="close-btn" title="關閉">✕</button>
+          </div>
+        </div>
+        <div class="pinned-body"><img src="${dataUrl}" /><div class="pinned-resize"></div></div>`;
+      document.body.appendChild(box);
+      const item = { num, label: '', dataUrl, el: box, minimized: false };
+      pinnedItems.push(item);
+
+      const head = box.querySelector('.pinned-head');
+      const resizer = box.querySelector('.pinned-resize');
+      box.querySelector('.min-btn').onclick = () => { item.minimized = true; box.style.display = 'none'; renderPinnedDock(); };
+      box.querySelector('.close-btn').onclick = () => {
+        const idx = pinnedItems.indexOf(item); if (idx >= 0) pinnedItems.splice(idx, 1);
+        box.remove(); renderPinnedDock();
+      };
+      box.querySelector('.unpin-btn').onclick = () => {
+        const idx = pinnedItems.indexOf(item); if (idx >= 0) pinnedItems.splice(idx, 1);
+        box.remove(); renderPinnedDock(); insertImageToPage(dataUrl);
+      };
+      box.querySelector('.to-sticky-btn').onclick = () => {
+        const idx = pinnedItems.indexOf(item); if (idx >= 0) pinnedItems.splice(idx, 1);
+        box.remove(); renderPinnedDock(); addStickyToPage(dataUrl);
+      };
+
+      let drag = false, ox = 0, oy = 0;
+      head.onpointerdown = (e) => {
+        if (e.target.closest('button')) return;
+        drag = true; const r = box.getBoundingClientRect(); ox = e.clientX - r.left; oy = e.clientY - r.top;
+        head.setPointerCapture(e.pointerId);
+      };
+      head.onpointermove = (e) => {
+        if (!drag) return;
+        box.style.left = Math.max(6, Math.min(window.innerWidth - 60, e.clientX - ox)) + 'px';
+        box.style.top = Math.max(58, Math.min(window.innerHeight - 60, e.clientY - oy)) + 'px';
+      };
+      head.onpointerup = () => { drag = false; };
+
+      let rzg = false, sx = 0, sy = 0, sw = 0, sh = 0;
+      resizer.onpointerdown = (e) => {
+        e.stopPropagation(); rzg = true; sx = e.clientX; sy = e.clientY;
+        sw = box.offsetWidth; sh = box.offsetHeight; resizer.setPointerCapture(e.pointerId);
+      };
+      resizer.onpointermove = (e) => {
+        if (!rzg) return;
+        box.style.width = Math.max(150, sw + (e.clientX - sx)) + 'px';
+        box.style.height = Math.max(100, sh + (e.clientY - sy)) + 'px';
+      };
+      resizer.onpointerup = () => { rzg = false; };
+    };
+
+    // --- 3. PDF 便利貼（固定於頁面座標，支援 3D 翻起看背面）---
+    function getPageStickies(pid = curPageId()) { return pid ? (stickiesByPage[pid] || (stickiesByPage[pid] = [])) : []; }
+
+    function addStickyToPage(dataUrl, x = 0.28, y = 0.22, w = 0.34, h = 0.24) {
+      if (!pdfDoc) return toast('請先開啟 PDF 檔案');
+      const im = new Image();
+      im.onload = () => {
+        const W = pdfCanvas.width || 800, H = pdfCanvas.height || 1000;
+        const ratio = (im.naturalHeight / Math.max(1, im.naturalWidth)) * (W / H);
+        const finalH = Math.min(0.45, Math.max(0.14, w * ratio + 0.03));
+        getPageStickies().push({ id: 'sn_' + Date.now(), dataUrl, x, y, w, h: finalH, flipped: false });
+        renderStickies(); autoSave();
+        toast('🗒️ 已貼上便利貼（點 👁️ 或右下摺角可翻起看背面）');
+      };
+      im.src = dataUrl;
+    }
+
+    function renderStickies() {
+      stickyLayer.innerHTML = '';
+      if (!pdfDoc) return;
+      const list = getPageStickies();
+      const W = pdfCanvas.width || 800, H = pdfCanvas.height || 1000;
+      list.forEach((sn, idx) => {
+        const el = document.createElement('div');
+        el.className = 'sticky-note' + (sn.flipped ? ' flipped' : '');
+        el.style.left = (sn.x * W) + 'px';
+        el.style.top = (sn.y * H) + 'px';
+        el.style.width = (sn.w * W) + 'px';
+        el.style.height = (sn.h * H) + 'px';
+        el.innerHTML = `
+          <div class="sticky-head">
+            <span>🗒️ 便利貼</span>
+            <div class="sticky-hbtns">
+              <button type="button" class="flip-btn" title="翻起／蓋回看背面">👁️</button>
+              <button type="button" class="pin-btn2" title="轉為釘選浮動">📌</button>
+              <button type="button" class="flat-btn" title="直貼進 PDF">📄</button>
+              <button type="button" class="del-btn" title="刪除">✕</button>
+            </div>
+          </div>
+          <div class="sticky-body" title="點擊翻起／蓋回看背面">
+            <img src="${sn.dataUrl}" />
+            <div class="sticky-curl" title="點擊摺角翻起看背面"></div>
+            <div class="sticky-resize" title="拖曳調整大小"></div>
+          </div>`;
+        stickyLayer.appendChild(el);
+
+        const toggleFlip = (e) => {
+          e.stopPropagation();
+          sn.flipped = !sn.flipped;
+          el.classList.toggle('flipped', sn.flipped);
+        };
+        el.querySelector('.flip-btn').onclick = toggleFlip;
+        el.querySelector('.sticky-curl').onclick = toggleFlip;
+        el.querySelector('.sticky-body').onclick = (e) => {
+          if (e.target.closest('.sticky-resize')) return;
+          if (tool === 'select' || sn.flipped) toggleFlip(e);
+        };
+        el.querySelector('.del-btn').onclick = (e) => {
+          e.stopPropagation(); list.splice(idx, 1); renderStickies(); autoSave();
+        };
+        el.querySelector('.pin-btn2').onclick = (e) => {
+          e.stopPropagation(); list.splice(idx, 1); renderStickies(); autoSave();
+          createPinnedOverlay(sn.dataUrl, Math.max(180, Math.round(sn.w * W)), Math.max(130, Math.round(sn.h * H)));
+        };
+        el.querySelector('.flat-btn').onclick = (e) => {
+          e.stopPropagation(); list.splice(idx, 1); renderStickies();
+          getPageStrokes().push({ tool: 'image', dataUrl: sn.dataUrl, x: sn.x, y: sn.y, w: sn.w, h: sn.h, points: [] });
+          redrawInk(); autoSave(); toast('📄 已轉為直貼 PDF');
+        };
+
+        // Drag sticky note
+        const head = el.querySelector('.sticky-head');
+        let drag = false, sx = 0, sy = 0, ox = sn.x, oy = sn.y;
+        head.onpointerdown = (e) => {
+          if (e.target.closest('button')) return;
+          e.stopPropagation(); drag = true; sx = e.clientX; sy = e.clientY; ox = sn.x; oy = sn.y;
+          head.setPointerCapture(e.pointerId);
+        };
+        head.onpointermove = (e) => {
+          if (!drag) return;
+          sn.x = Math.max(0, Math.min(0.92, ox + (e.clientX - sx) / W));
+          sn.y = Math.max(0, Math.min(0.92, oy + (e.clientY - sy) / H));
+          el.style.left = (sn.x * W) + 'px'; el.style.top = (sn.y * H) + 'px';
+        };
+        head.onpointerup = () => { if (drag) { drag = false; autoSave(); } };
+
+        // Resize sticky note
+        const rz = el.querySelector('.sticky-resize');
+        let rzg = false, rsx = 0, rsy = 0, ow = sn.w, oh = sn.h, ox2 = sn.x;
+        rz.onpointerdown = (e) => {
+          e.stopPropagation(); rzg = true; rsx = e.clientX; rsy = e.clientY; ow = sn.w; oh = sn.h; ox2 = sn.x;
+          rz.setPointerCapture(e.pointerId);
+        };
+        rz.onpointermove = (e) => {
+          if (!rzg) return;
+          const dx = (e.clientX - rsx) / W, dy = (e.clientY - rsy) / H;
+          const nw = Math.max(0.12, ow - dx);
+          sn.x = Math.max(0, ox2 + (ow - nw));
+          sn.w = nw; sn.h = Math.max(0.10, oh + dy);
+          el.style.left = (sn.x * W) + 'px'; el.style.width = (sn.w * W) + 'px'; el.style.height = (sn.h * H) + 'px';
+        };
+        rz.onpointerup = () => { if (rzg) { rzg = false; autoSave(); } };
+      });
+    }
+
+    document.getElementById('selStickyBtn').onclick = () => {
+      const list = getPageStrokes();
+      if (selIndices.length !== 1 || !list[selIndices[0]] || list[selIndices[0]].tool !== 'image') return;
+      const st = list.splice(selIndices[0], 1)[0];
+      selIndices = []; redrawInk();
+      getPageStickies().push({ id: 'sn_' + Date.now(), dataUrl: st.dataUrl, x: st.x, y: st.y, w: st.w, h: st.h, flipped: false });
+      renderStickies(); autoSave();
+      toast('🗒️ 已轉為便利貼（點 👁️ 或摺角可翻起看背面）');
+    };
+
+    // --- 4. 內建區域截圖工具 (✂️ 截圖) ---
+    const snipOverlay = document.getElementById('snipOverlay');
+    const snipRectEl = document.getElementById('snipRect');
+    const snipBar = document.getElementById('snipBar');
+    const snipTip = document.getElementById('snipTip');
+    let snipBox = null, snipDataUrl = null;
+
+    function openSnipMode() {
+      if (!pdfDoc) return toast('請先開啟 PDF 檔案');
+      insertMenu.classList.remove('open');
+      snipOverlay.classList.add('open');
+      snipTip.classList.add('open');
+      snipRectEl.style.display = 'none';
+      snipBar.classList.remove('open');
+      snipBox = null; snipDataUrl = null;
+    }
+    function closeSnipMode() {
+      snipOverlay.classList.remove('open');
+      snipTip.classList.remove('open');
+      snipRectEl.style.display = 'none';
+      snipBar.classList.remove('open');
+    }
+    document.getElementById('btnStartSnip').onclick = openSnipMode;
+    document.getElementById('btnAuxSnip').onclick = openSnipMode;
+    document.getElementById('btnCancelSnip').onclick = closeSnipMode;
+    document.getElementById('snipCancel').onclick = closeSnipMode;
+
+    (() => {
+      let dragging = false, sx = 0, sy = 0;
+      snipOverlay.onpointerdown = (e) => {
+        if (e.target.closest('#snipBar')) return;
+        const r = snipOverlay.getBoundingClientRect();
+        sx = e.clientX - r.left; sy = e.clientY - r.top;
+        dragging = true; snipBar.classList.remove('open');
+        snipRectEl.style.display = 'block';
+        snipRectEl.style.left = sx + 'px'; snipRectEl.style.top = sy + 'px';
+        snipRectEl.style.width = '0px'; snipRectEl.style.height = '0px';
+        snipOverlay.setPointerCapture(e.pointerId);
+      };
+      snipOverlay.onpointermove = (e) => {
+        if (!dragging) return;
+        const r = snipOverlay.getBoundingClientRect();
+        const cx = Math.max(0, Math.min(r.width, e.clientX - r.left));
+        const cy = Math.max(0, Math.min(r.height, e.clientY - r.top));
+        const x = Math.min(sx, cx), y = Math.min(sy, cy), w = Math.abs(cx - sx), h = Math.abs(cy - sy);
+        snipBox = { x, y, w, h };
+        snipRectEl.style.left = x + 'px'; snipRectEl.style.top = y + 'px';
+        snipRectEl.style.width = w + 'px'; snipRectEl.style.height = h + 'px';
+      };
+      snipOverlay.onpointerup = () => {
+        if (!dragging) return; dragging = false;
+        if (!snipBox || snipBox.w < 16 || snipBox.h < 16) { snipRectEl.style.display = 'none'; return; }
+        const W = pdfCanvas.width, H = pdfCanvas.height;
+        const out = document.createElement('canvas');
+        out.width = Math.round(snipBox.w); out.height = Math.round(snipBox.h);
+        const octx = out.getContext('2d');
+        octx.drawImage(pdfCanvas, snipBox.x, snipBox.y, snipBox.w, snipBox.h, 0, 0, out.width, out.height);
+        if (document.getElementById('snipWithInk').checked) {
+          octx.drawImage(inkCanvas, snipBox.x * (inkCanvas.width / W), snipBox.y * (inkCanvas.height / H),
+            snipBox.w * (inkCanvas.width / W), snipBox.h * (inkCanvas.height / H), 0, 0, out.width, out.height);
+        }
+        snipDataUrl = out.toDataURL('image/png');
+        snipBar.classList.add('open');
+        snipBar.style.left = Math.max(8, Math.min(W - 310, snipBox.x)) + 'px';
+        snipBar.style.top = Math.min(H - 46, snipBox.y + snipBox.h + 8) + 'px';
+      };
+    })();
+
+    document.getElementById('snipToPage').onclick = () => { if (snipDataUrl) insertImageToPage(snipDataUrl); closeSnipMode(); };
+    document.getElementById('snipToPin').onclick = () => {
+      if (snipDataUrl && snipBox) createPinnedOverlay(snipDataUrl, Math.max(180, Math.round(snipBox.w)), Math.max(130, Math.round(snipBox.h + 28)));
+      closeSnipMode();
+    };
+    document.getElementById('snipToSticky').onclick = () => {
+      if (snipDataUrl && snipBox) {
+        const W = pdfCanvas.width || 800, H = pdfCanvas.height || 1000;
+        addStickyToPage(snipDataUrl, snipBox.x / W, snipBox.y / H, Math.max(0.18, snipBox.w / W));
+      }
+      closeSnipMode();
+    };
+    document.getElementById('snipToCopy').onclick = async () => {
+      if (!snipDataUrl) return;
+      try {
+        const blob = await (await fetch(snipDataUrl)).blob();
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        toast('📋 已複製截圖到系統剪貼簿');
+      } catch (_) { toast('⚠️ 此瀏覽器不支援直接寫入剪貼簿，請改用直貼或釘選'); }
+      closeSnipMode();
+    };
+
+    // --- 5. 隨身碟單檔打包 HTML（含 PDF Base64 ＋ 批註 ＋ 便利貼）---
+    function bytesToBase64(bytes) {
+      let bin = '', chunk = 0x8000;
+      for (let i = 0; i < bytes.length; i += chunk) {
+        bin += String.fromCharCode.apply(null, bytes.subarray(i, i + chunk));
+      }
+      return btoa(bin);
+    }
+    function base64ToBytes(b64) {
+      const bin = atob(b64), arr = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+      return arr;
+    }
+
+    document.getElementById('btnExportBundleHtml').onclick = async () => {
+      if (!pdfBytes || !pdfDoc) return toast('請先開啟 PDF 檔案');
+      toast('⏳ 正在打包單檔 HTML（含 PDF 與批註）...');
+      const bundle = {
+        fileName,
+        pdfBase64: bytesToBase64(pdfBytes),
+        pagesMeta,
+        strokesByPage,
+        stickiesByPage
+      };
+      const bundleTag = '<script id="embeddedBundle" type="application/json">' + JSON.stringify(bundle).replace(/<\/script/gi, '<\\/script') + '<\/script>';
+      const clone = document.documentElement.cloneNode(true);
+      const oldEmb = clone.querySelector('#embeddedBundle'); if (oldEmb) oldEmb.remove();
+      const outHtml = '<!DOCTYPE html>\n' + clone.outerHTML.replace('</body>', bundleTag + '\n</body>');
+      const outName = `${fileName.replace(/\.pdf$/i, '')}_隨身打包_${formatDateTimeStamp()}.html`;
+      await downloadOrShareBlob(new Blob([outHtml], { type: 'text/html;charset=utf-8' }), outName, 'text/html');
+      document.getElementById('saveMenu').classList.remove('open');
+      toast('✅ 已匯出單檔打包 HTML（雙擊即可續編）');
+    };
+
+    // 開啟時自動偵測是否為「單檔打包 HTML」，若是則免選檔直接還原
+    (async () => {
+      const emb = document.getElementById('embeddedBundle');
+      if (!emb || !emb.textContent.trim()) return;
+      try {
+        const data = JSON.parse(emb.textContent);
+        if (!data.pdfBase64) return;
+        const bytes = base64ToBytes(data.pdfBase64);
+        const f = new File([bytes], data.fileName || '已打包文件.pdf', { type: 'application/pdf' });
+        await loadPdfFile(f);
+        if (Array.isArray(data.pagesMeta) && data.pagesMeta.length) pagesMeta = data.pagesMeta;
+        if (data.strokesByPage) Object.assign(strokesByPage, data.strokesByPage);
+        if (data.stickiesByPage) Object.assign(stickiesByPage, data.stickiesByPage);
+        await renderThumbnails();
+        await renderPage(0);
+        toast('🧳 已自動還原隨身打包檔與批註');
+      } catch (e) { console.error(e); }
+    })();
 
     renderExtDrawer();
   </script>
